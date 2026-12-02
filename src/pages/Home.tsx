@@ -22,8 +22,6 @@ import { convertToDateString } from "../utils/dateUtils";
 
 import { USE_MOCK_DATA } from "../services/api/hnbApi";
 
-// Recharts is large and the chart is only shown on wide (xl) screens, so it
-// is loaded on demand instead of being part of the landing page bundle.
 const Chart = lazy(() => import("../components/common/Chart"));
 
 const Home: React.FC = React.memo(() => {
@@ -86,10 +84,6 @@ const Home: React.FC = React.memo(() => {
       mediaQuery.removeEventListener("change", handleMediaChange);
     };
   }, [fetchData]);
-
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, []);
 
   return (
     <>

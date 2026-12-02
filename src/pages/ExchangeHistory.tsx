@@ -372,10 +372,6 @@ const ExchangeHistory: React.FC = React.memo(() => {
     void fetchData(dateFrom, dateTo, currencies);
   }, [fetchData]);
 
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, []);
-
   return (
     <>
       <Container spacing="medium">

@@ -138,10 +138,6 @@ const ExchangeRate: React.FC = React.memo(() => {
     setDate(parseDate);
   }, [location.search, fetchData]);
 
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, []);
-
   return (
     <>
       <Container spacing="medium">

@@ -180,10 +180,6 @@ const ExchangeConversion: React.FC = React.memo(() => {
     return () => window.clearTimeout(timer);
   }, [fromCurr, toCurr, fromValue, updateUrl]);
 
-  useEffect(() => {
-    window.scroll(0, 0);
-  }, []);
-
   return (
     <>
       <Container spacing="medium">

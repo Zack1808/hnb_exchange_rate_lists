@@ -6,6 +6,7 @@ import Home from "./pages/Home";
 import Navigation from "./components/layout/Navigation";
 import Footer from "./components/layout/Footer";
 import Loader from "./components/common/Loader";
+import ScrollToTop from "./components/layout/ScrollToTop";
 
 const ExchangeRate = lazy(() => import("./pages/ExchangeRate"));
 const ExchangeHistory = lazy(() => import("./pages/ExchangeHistory"));
@@ -15,6 +16,7 @@ const PageNotFound = lazy(() => import("./pages/PageNotFound"));
 const App: FC = () => {
   return (
     <BrowserRouter>
+      <ScrollToTop />
       <Navigation />
       <main>
         <Suspense
