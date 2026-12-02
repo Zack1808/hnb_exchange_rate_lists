@@ -10,11 +10,7 @@ export type DateFormat =
   | "MM.DD.YYYY";
 
 type OperationFormat =
-  | "same"
-  | "greater"
-  | "less"
-  | "greaterOrEqual"
-  | "lessOrEqual";
+  "same" | "greater" | "less" | "greaterOrEqual" | "lessOrEqual";
 
 export interface CalendarDaysArrayFormat {
   value: number;
@@ -26,7 +22,7 @@ export const compareDate = (
   compare: "day" | "month" | "year",
   date1: Date,
   date2: Date,
-  operation: OperationFormat
+  operation: OperationFormat,
 ): boolean => {
   switch (compare) {
     case "day":
@@ -43,7 +39,7 @@ export const compareDate = (
 const compareDays = (
   date1: Date,
   date2: Date,
-  operation: OperationFormat
+  operation: OperationFormat,
 ): boolean => {
   const year1 = date1.getFullYear();
   const year2 = date2.getFullYear();
@@ -86,7 +82,7 @@ const compareDays = (
 const compareMonths = (
   date1: Date,
   date2: Date,
-  operation: OperationFormat
+  operation: OperationFormat,
 ): boolean => {
   const year1 = date1.getFullYear();
   const year2 = date2.getFullYear();
@@ -120,7 +116,7 @@ const compareMonths = (
 const compareYears = (
   date1: Date,
   date2: Date,
-  operation: OperationFormat
+  operation: OperationFormat,
 ): boolean => {
   const year1 = date1.getFullYear();
   const year2 = date2.getFullYear();
@@ -163,16 +159,15 @@ export const convertToDateString = (date: Date, format: DateFormat): string => {
 
 export const generateCalendarDays = (
   month: number,
-  year: number
+  year: number,
 ): Array<CalendarDaysArrayFormat> => {
   const days: Array<CalendarDaysArrayFormat> = [];
 
-  const firstDayOfMonth = new Date(year, month, 1).getDay();
-  const firstDayMondayBased = firstDayOfMonth === 1 ? 7 : firstDayOfMonth - 1;
+  const leadingDays = (new Date(year, month, 1).getDay() + 6) % 7;
   const prevMonthLastDate = new Date(year, month, 0).getDate();
   const currMonthDaysAmount = new Date(year, month + 1, 0).getDate();
 
-  for (let i = firstDayMondayBased - 1; i >= 0; i--) {
+  for (let i = leadingDays - 1; i >= 0; i--) {
     days.push({
       value: prevMonthLastDate - i,
       isActiveMonth: false,
@@ -188,8 +183,7 @@ export const generateCalendarDays = (
     });
   }
 
-  const totalDaysShown = days.length;
-  const nextMonthDaysAmount = 42 - totalDaysShown;
+  const nextMonthDaysAmount = 42 - days.length;
   for (let i = 1; i <= nextMonthDaysAmount; i++) {
     days.push({
       value: i,
@@ -199,4 +193,57 @@ export const generateCalendarDays = (
   }
 
   return days;
+};
+
+const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+export const parseISODate = (value: string | null | undefined): Date | null => {
+  if (!value) return null;
+
+  const match = ISO_DATE_PATTERN.exec(value.trim());
+
+  if (!match) return null;
+
+  const [, year, month, day] = match.map(Number);
+  const date = new Date(year, month - 1, day);
+
+  const isValid =
+    date.getFullYear() === year &&
+    date.getMonth() === month - 1 &&
+    date.getDate() === day;
+
+  return isValid ? date : null;
+};
+
+export const toISODate = (date: Date): string =>
+  convertToDateString(date, "YYYY-MM-DD");
+
+export const formatISODate = (value: string): string => {
+  const date = parseISODate(value);
+
+  return date ? convertToDateString(date, "DD.MM.YYYY") : value;
+};
+
+export const addDays = (date: Date, days: number): Date => {
+  const result = new Date(date);
+  result.setDate(result.getDate() + days);
+
+  return result;
+};
+
+const daysInMonth = (year: number, month: number): number =>
+  new Date(year, month + 1, 0).getDate();
+
+export const setYearMonthClamped = (
+  date: Date,
+  year: number,
+  month: number,
+): Date => {
+  const normalized = new Date(year, month, 1);
+  const day = Math.min(
+    date.getDate(),
+    daysInMonth(normalized.getFullYear(), normalized.getMonth()),
+  );
+
+  return new Date(normalized.getFullYear(), normalized.getMonth(), day);
 };

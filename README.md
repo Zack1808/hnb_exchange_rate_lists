@@ -10,6 +10,7 @@
   - [Enter project directory](#dir)
   - [Install dependencies](#dependencies)
   - [Start app](#start)
+- [Development](#development)
 - [Contribution](#contrib)
 - [Licence](#licence)
 - [Contact](#contact)
@@ -45,8 +46,12 @@
 
 - [React + Vite](https://vitejs.dev/guide/)
 - [TypeScript](https://www.typescriptlang.org)
+- [React Router](https://reactrouter.com)
 - [React Icons](https://react-icons.github.io/react-icons/)
 - [Tailwind](https://tailwindcss.com)
+- [Recharts](https://recharts.org) (loaded on demand)
+- [SheetJS](https://sheetjs.com) for the Excel export (loaded on demand)
+- [Vitest](https://vitest.dev), [ESLint](https://eslint.org) and [Prettier](https://prettier.io)
 
 ## Live demo <a name="demo" />
 
@@ -95,6 +100,42 @@ npm start
 ```
 
 After execution, once the server starts running, open a new tab in your browser and enter the url [http://localhost:3000](http://localhost:3000).
+
+## Development <a name="development" />
+
+| Command           | What it does                               |
+| ----------------- | ------------------------------------------ |
+| `npm start`       | Start the dev server on port 3000          |
+| `npm run build`   | Type-check and build for production        |
+| `npm run preview` | Serve the production build locally         |
+| `npm test`        | Run the unit tests once (`test:watch` too) |
+| `npm run lint`    | Lint with ESLint (no warnings allowed)     |
+| `npm run format`  | Format with Prettier (`format:check` too)  |
+
+The dev server proxies `/api` to the HNB API (`vite.config.ts`), and
+Netlify does the same in production (`public/_redirects`).
+
+### Working offline with mock data
+
+Add `.env` file and set `VITE_USE_MOCK_DATA=true`. The
+app then serves the data from `src/services/mock/mockData.ts` instead of
+calling the HNB API. The mock module is only bundled when the flag is on.
+
+### Project structure
+
+```
+src/
+  components/common   reusable UI (Table, Select, DatePicker, Tabs, …)
+  components/layout   page chrome (Navigation, Footer, Container, …)
+  constants/          currencies and shared legal notes
+  hooks/              data fetching (useGetListings)
+  pages/              one component per route (lazy-loaded)
+  services/api        HNB API client with an in-memory response cache
+  utils/              date, data, chart and URL helpers (+ unit tests)
+```
+
+The URL is the source of truth for every page's query (date, currencies,
+amounts), so any view can be bookmarked or shared.
 
 ## Contribution <a name="contrib" />
 

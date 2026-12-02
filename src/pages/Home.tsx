@@ -1,91 +1,141 @@
-import React, { useCallback, useEffect, useState, useRef } from "react";
+import React, {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useState,
+  useRef,
+} from "react";
 
 import Hero from "../components/layout/Hero";
 import Container from "../components/layout/Container";
 
 import Button from "../components/common/Button";
-import Chart from "../components/common/Chart";
 import Loader from "../components/common/Loader";
+import StatusMessage from "../components/common/StatusMessage";
 
 import { type ChartData, type Currency } from "../types/chart";
 
 import { useGetListings } from "../hooks/useGetListing";
-import { useChartData } from "../hooks/useChartData";
+import { pickRandomCurrency, toSingleChartData } from "../utils/chartData";
 
-import { convertToDateString } from "../utils/dateUtils";
+import { addDays, toISODate } from "../utils/dateUtils";
+import {
+  buildConversionUrl,
+  buildDefaultHistoryUrl,
+  buildRatesUrl,
+} from "../utils/routes";
 
-import { MOCK_CONFIG } from "../services/mock/mockData";
+import { USE_MOCK_DATA } from "../services/api/hnbApi";
+import { CURRENCIES } from "../constants/currencies";
 
-const Home: React.FC = React.memo(() => {
+const Chart = lazy(() => import("../components/common/Chart"));
+
+const CHART_PERIOD_DAYS = 60;
+
+const WIDE_SCREEN_QUERY = "(min-width: 1280px)";
+
+const Home: React.FC = () => {
   const [chartData, setChartData] = useState<ChartData[]>([]);
   const [currency, setCurrency] = useState<Currency>();
 
-  const containerRef = useRef<HTMLDivElement>(null);
+  const nextSectionRef = useRef<HTMLHeadingElement>(null);
+  const hasRequestedChart = useRef(false);
 
   const { getCurrencyHistory, loading, error } = useGetListings();
-  const { getCurrency, convertToChartData } = useChartData();
 
   const fetchData = useCallback(async () => {
     const toDate = new Date();
-
-    const fromDate = new Date(toDate);
-    fromDate.setDate(fromDate.getDate() - 60);
+    const fromDate = addDays(toDate, -CHART_PERIOD_DAYS);
 
     const historyList = await getCurrencyHistory(
-      convertToDateString(fromDate, "YYYY-MM-DD"),
-      convertToDateString(toDate, "YYYY-MM-DD"),
+      toISODate(fromDate),
+      toISODate(toDate),
     );
 
     if (!historyList?.length) return;
 
-    const curr = getCurrency(historyList);
+    const curr = pickRandomCurrency(historyList);
 
     if (!curr) return;
 
-    setCurrency(curr as Currency);
-
-    const data = convertToChartData(historyList, curr);
-
-    setChartData(data as ChartData[]);
-  }, []);
+    setCurrency(curr);
+    setChartData(toSingleChartData(historyList, curr));
+  }, [getCurrencyHistory]);
 
   const handleHeroButtonClick = useCallback(() => {
-    if (!containerRef.current) return;
+    const target = nextSectionRef.current;
 
-    containerRef.current.scrollIntoView({
-      behavior: "smooth",
+    if (!target) return;
+
+    const prefersReducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+
+    target.scrollIntoView({
+      behavior: prefersReducedMotion ? "auto" : "smooth",
     });
+    target.focus({ preventScroll: true });
   }, []);
 
   useEffect(() => {
-    const mediaQuery = window.matchMedia("(min-width: 1280px)");
+    const mediaQuery = window.matchMedia(WIDE_SCREEN_QUERY);
 
-    const handleMediaChange = (event: MediaQueryListEvent) => {
-      if (event.matches) {
-        fetchData();
-      }
+    const loadChartOnce = () => {
+      if (hasRequestedChart.current || !mediaQuery.matches) return;
+
+      hasRequestedChart.current = true;
+      void fetchData();
     };
 
-    if (mediaQuery.matches) {
-      fetchData();
-    }
-
-    mediaQuery.addEventListener("change", handleMediaChange);
+    loadChartOnce();
+    mediaQuery.addEventListener("change", loadChartOnce);
 
     return () => {
-      mediaQuery.removeEventListener("change", handleMediaChange);
+      mediaQuery.removeEventListener("change", loadChartOnce);
+      hasRequestedChart.current = false;
     };
   }, [fetchData]);
 
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, []);
+  const renderChart = () => {
+    if (loading) return <Loader label="Učitavanje grafikona…" />;
+
+    if (error)
+      return (
+        <StatusMessage variant="error" onRetry={fetchData}>
+          {error}
+        </StatusMessage>
+      );
+
+    if (!currency) return null;
+
+    return (
+      <figure className="flex h-full w-full flex-col gap-2">
+        <figcaption className="text-lg font-semibold text-gray-800">
+          Kretanje tečaja: {CURRENCIES[currency].label} ({currency}),
+          posljednjih {CHART_PERIOD_DAYS} dana
+        </figcaption>
+        <div className="min-h-0 flex-1">
+          <Suspense fallback={<Loader label="Učitavanje grafikona…" />}>
+            <Chart chartData={chartData} currency={currency} />
+          </Suspense>
+        </div>
+        {USE_MOCK_DATA && (
+          <small>
+            Ovaj graf koristi testne podatke te će biti ažuriran za prikaz
+            stvarnih podataka
+          </small>
+        )}
+      </figure>
+    );
+  };
 
   return (
     <>
-      <Hero className="relative overflow-hidden before:absolute before:inset-[-500px] before:bg-[url(/bg.png)] before:bg-[length:600px_500px] before:bg-[position:10px_20px] before:z-[-10] before:-rotate-45 bg-gradient-to-br from-transparent to-white to-65%">
+      <title>HNB tečajne liste</title>
+      <Hero className="relative overflow-hidden before:absolute before:inset-[-500px] before:bg-[url(/bg.webp)] before:bg-[length:600px_500px] before:bg-[position:10px_20px] before:z-[-10] before:-rotate-45 bg-gradient-to-br from-transparent to-white to-65%">
         <div className="grid gap-4">
-          <h1 className="text-5xl md:text-6xl font-semibold text-gray-800">
+          <h1 className="text-5xl md:text-6xl font-semibold text-gray-800 text-balance">
             Provjera tečaja u stvarnom vremenu
           </h1>
           <p className="text-xl text-gray-800">
@@ -93,6 +143,7 @@ const Home: React.FC = React.memo(() => {
           </p>
 
           <Button
+            type="button"
             variant="primary"
             className="mt-6"
             onClick={handleHeroButtonClick}
@@ -100,33 +151,16 @@ const Home: React.FC = React.memo(() => {
             Saznajte više
           </Button>
         </div>
-        <div className="hidden relative xl:flex xl:flex-col w-[50%] h-[400px]">
-          {loading ? (
-            <Loader />
-          ) : error ? (
-            <p className="text-red-600 text-lg">{error}</p>
-          ) : (
-            currency && (
-              <>
-                <Chart chartData={chartData} currency={currency} />
-                {MOCK_CONFIG.enableMockData && (
-                  <small>
-                    Ovaj graf koristi testne podatke te će biti ažurirana za
-                    prikaz stvarnih podataka
-                  </small>
-                )}
-              </>
-            )
-          )}
+        <div className="hidden relative xl:flex xl:flex-col w-[50%] h-[440px]">
+          {renderChart()}
         </div>
       </Hero>
-      <Container
-        spacing="big"
-        hasBackground
-        className="scroll-mt-10"
-        ref={containerRef}
-      >
-        <h2 className="text-3xl text-gray-800 font-semibold">
+      <Container spacing="big" hasBackground>
+        <h2
+          ref={nextSectionRef}
+          tabIndex={-1}
+          className="scroll-mt-32 text-3xl text-gray-800 font-semibold outline-none"
+        >
           Konverzija valuta
         </h2>
 
@@ -136,15 +170,11 @@ const Home: React.FC = React.memo(() => {
           unesite iznos i odmah saznajte njegovu vrijednost u odabranoj valuti.
         </p>
 
-        <Button
-          to={`/konverzija_tecaja?valuta_iz=EUR&iznos=1&valuta_u=AUD`}
-          variant="primary"
-          className="mt-5"
-        >
+        <Button to={buildConversionUrl()} variant="primary" className="mt-5">
           Konvertiraj valutu
         </Button>
       </Container>
-      <Container spacing="big" className="scroll-mt-96">
+      <Container spacing="big">
         <h2 className="text-3xl text-gray-800 font-semibold">
           Provjera tečaja
         </h2>
@@ -155,18 +185,11 @@ const Home: React.FC = React.memo(() => {
           financijske odluke s pouzdanjem.
         </p>
 
-        <Button
-          to={`/tecaj?datum_primjene=${convertToDateString(
-            new Date(),
-            "YYYY-MM-DD",
-          )}`}
-          variant="primary"
-          className="mt-5"
-        >
+        <Button to={buildRatesUrl()} variant="primary" className="mt-5">
           Provjerite današnji tečaj
         </Button>
       </Container>
-      <Container spacing="big" hasBackground className="scroll-mt-96">
+      <Container spacing="big" hasBackground>
         <h2 className="text-3xl text-gray-800 font-semibold">
           Pogledajte kretanje tečaja kroz vrijeme
         </h2>
@@ -178,13 +201,7 @@ const Home: React.FC = React.memo(() => {
         </p>
 
         <Button
-          to={`/povijest?valuta=${encodeURIComponent(JSON.stringify(["AUD"]))}&datum_primjene_od=${convertToDateString(
-            new Date(new Date().setDate(new Date().getDate() - 2)),
-            "YYYY-MM-DD",
-          )}&datum_primjene_do=${convertToDateString(
-            new Date(),
-            "YYYY-MM-DD",
-          )}&prikaz=table`}
+          to={buildDefaultHistoryUrl()}
           variant="primary"
           className="mt-5"
         >
@@ -193,6 +210,6 @@ const Home: React.FC = React.memo(() => {
       </Container>
     </>
   );
-});
+};
 
 export default Home;

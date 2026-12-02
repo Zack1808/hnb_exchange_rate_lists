@@ -14,6 +14,7 @@ type Option = { value: string; label: string };
 
 interface SingleSelectProps {
   value: string | null;
+  multiple?: false;
 }
 
 interface MultiSelectProps {
@@ -22,68 +23,87 @@ interface MultiSelectProps {
 }
 
 type BaseSelectProps = {
-  options: Option[];
+  options: readonly Option[];
   onChange?: (value: string) => void;
   placeholder?: string;
   disabled?: boolean;
   id?: string;
-  multiple?: boolean;
+  labelId?: string;
+  errorId?: string;
+  ref?: React.Ref<HTMLDivElement>;
 };
 
 type SelectProps = BaseSelectProps & (SingleSelectProps | MultiSelectProps);
+
+const assignRef = <T,>(ref: React.Ref<T> | undefined, value: T | null) => {
+  if (typeof ref === "function") ref(value);
+  else if (ref) ref.current = value;
+};
 
 const Select: React.FC<SelectProps> = ({
   options,
   value,
   onChange,
-  placeholder = "Odaberi...",
+  placeholder = "Odaberi…",
   disabled = false,
   multiple = false,
   id,
+  labelId,
+  errorId,
+  ref,
 }) => {
   const generatedId = useId();
   const selectId = id ?? `select-${generatedId}`;
   const listboxId = `${selectId}-listbox`;
+  const getOptionId = (index: number) => `${listboxId}-option-${index}`;
 
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const [hasSpaceBelow, setHasSpaceBelow] = useState<boolean>(true);
-  const [highlightedIndex, setHighlightedIndex] = useState<number | null>(null);
+  const [highlightedIndex, setHighlightedIndex] = useState<number>(0);
 
   const selectRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLDivElement | null>(null);
   const optionsContainerRef = useRef<HTMLDivElement>(null);
-  const optionsRef = useRef<(HTMLButtonElement | null)[]>([]);
+  const optionsRef = useRef<(HTMLDivElement | null)[]>([]);
 
-  const optionsMap = useMemo(() => {
-    return new Map(options.map((option) => [option.value, option]));
-  }, [options]);
-
-  const selectedValues = useMemo(
-    () => (multiple ? (value ?? []) : value ? [value] : []),
-    [multiple, value],
+  const setTriggerRef = useCallback(
+    (element: HTMLDivElement | null) => {
+      triggerRef.current = element;
+      assignRef(ref, element);
+    },
+    [ref],
   );
 
-  const selectedOptions = useMemo(() => {
-    if (!Array.isArray(selectedValues)) return [];
+  const selectedValues = useMemo<string[]>(() => {
+    if (Array.isArray(value)) return value;
 
-    return selectedValues
-      .map((selectedValue) => {
-        if (Array.isArray(selectedValue)) return [];
-        return optionsMap.get(selectedValue);
-      })
-      .filter((option): option is Option => Boolean(option));
-  }, [selectedValues, optionsMap]);
+    return value ? [value] : [];
+  }, [value]);
+
+  const selectedOptions = useMemo(
+    () =>
+      selectedValues
+        .map((selectedValue) =>
+          options.find((option) => option.value === selectedValue),
+        )
+        .filter((option): option is Option => Boolean(option)),
+    [selectedValues, options],
+  );
 
   const closeSelect = useCallback(() => {
     setIsOpen(false);
-    setHighlightedIndex(null);
   }, []);
 
   const openSelect = useCallback(() => {
     if (disabled || !options.length) return;
 
+    const selectedIndex = options.findIndex((option) =>
+      selectedValues.includes(option.value),
+    );
+
+    setHighlightedIndex(Math.max(selectedIndex, 0));
     setIsOpen(true);
-  }, [disabled, options.length]);
+  }, [disabled, options, selectedValues]);
 
   const checkSpace = useCallback(() => {
     if (!triggerRef.current || !optionsContainerRef.current) return;
@@ -97,7 +117,8 @@ const Select: React.FC<SelectProps> = ({
   }, []);
 
   const toggleSelect = useCallback(() => {
-    isOpen ? closeSelect() : openSelect();
+    if (isOpen) closeSelect();
+    else openSelect();
   }, [isOpen, closeSelect, openSelect]);
 
   const selectItem = useCallback(
@@ -111,7 +132,14 @@ const Select: React.FC<SelectProps> = ({
     [onChange, multiple, closeSelect],
   );
 
-  const handleKeyPress = useCallback(
+  const moveHighlight = useCallback(
+    (index: number) => {
+      setHighlightedIndex(Math.min(Math.max(index, 0), options.length - 1));
+    },
+    [options.length],
+  );
+
+  const handleKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>): void => {
       if (disabled || !options.length) return;
 
@@ -120,54 +148,60 @@ const Select: React.FC<SelectProps> = ({
         case " ":
           event.preventDefault();
 
-          if (!isOpen) {
-            openSelect();
-            setHighlightedIndex(0);
-            return;
-          }
-          if (highlightedIndex !== null) {
-            selectItem(options[highlightedIndex].value);
-          }
+          if (!isOpen) openSelect();
+          else selectItem(options[highlightedIndex].value);
 
           break;
-        case "ArrowUp":
         case "ArrowDown":
+        case "ArrowUp":
           event.preventDefault();
-          if (!isOpen) {
-            setIsOpen(true);
-            setHighlightedIndex(0);
-            break;
-          }
-          if (highlightedIndex !== null) {
-            const highlight =
-              event.key === "ArrowDown"
-                ? highlightedIndex + 1
-                : highlightedIndex - 1;
-            if (highlight >= 0 && highlight < options.length) {
-              setHighlightedIndex(highlight);
-            }
-          }
+
+          if (!isOpen) openSelect();
+          else
+            moveHighlight(
+              highlightedIndex + (event.key === "ArrowDown" ? 1 : -1),
+            );
 
           break;
         case "Home":
           if (isOpen) {
             event.preventDefault();
-            setHighlightedIndex(0);
+            moveHighlight(0);
           }
           break;
         case "End":
           if (isOpen) {
             event.preventDefault();
-            setHighlightedIndex(options.length - 1);
+            moveHighlight(options.length - 1);
+          }
+          break;
+        case "Backspace":
+          if (multiple && !isOpen && selectedValues.length) {
+            event.preventDefault();
+            onChange?.(selectedValues[selectedValues.length - 1]);
           }
           break;
         case "Tab":
           closeSelect();
           break;
         case "Escape":
-          event.preventDefault();
-          closeSelect();
+          if (isOpen) {
+            event.preventDefault();
+            closeSelect();
+          }
           break;
+        default:
+          if (event.key.length === 1 && /\S/.test(event.key)) {
+            const letter = event.key.toLocaleLowerCase("hr");
+            const matchIndex = options.findIndex((option) =>
+              option.label.toLocaleLowerCase("hr").startsWith(letter),
+            );
+
+            if (matchIndex >= 0) {
+              if (!isOpen) setIsOpen(true);
+              setHighlightedIndex(matchIndex);
+            }
+          }
       }
     },
     [
@@ -176,45 +210,16 @@ const Select: React.FC<SelectProps> = ({
       openSelect,
       closeSelect,
       highlightedIndex,
+      moveHighlight,
+      multiple,
+      onChange,
       options,
       selectItem,
+      selectedValues,
     ],
   );
 
   useOutsideClick(selectRef, closeSelect);
-
-  const displaySelectValue = useMemo(() => {
-    return selectedOptions.length > 0 ? (
-      selectedOptions.map((option) =>
-        multiple ? (
-          <span
-            key={option.value}
-            className="flex items-center gap-1 rounded-sm bg-red-600 px-2 py-0.5 text-sm text-white"
-          >
-            {option.label}
-
-            <button
-              type="button"
-              tabIndex={-1}
-              aria-label={`Ukloni ${option.label}`}
-              disabled={disabled}
-              onClick={(event) => {
-                event.stopPropagation();
-                onChange?.(option.value);
-              }}
-              className="rounded-sm outline-none focus:ring-1 focus:ring-white"
-            >
-              <FaX aria-hidden="true" />
-            </button>
-          </span>
-        ) : (
-          <span key={option.value}>{option.label}</span>
-        ),
-      )
-    ) : (
-      <span className="text-gray-500">{placeholder}</span>
-    );
-  }, [multiple, value, placeholder, onChange, optionsMap]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -231,35 +236,75 @@ const Select: React.FC<SelectProps> = ({
   }, [isOpen, checkSpace]);
 
   useEffect(() => {
-    if (highlightedIndex === null) return;
+    if (!isOpen) return;
 
     optionsRef.current[highlightedIndex]?.scrollIntoView({
-      behavior: "smooth",
       block: "nearest",
     });
-  }, [highlightedIndex]);
+  }, [isOpen, highlightedIndex]);
+
+  const isInvalid = Boolean(errorId);
 
   return (
     <div ref={selectRef} className="w-full relative">
       <div
-        ref={triggerRef}
+        ref={setTriggerRef}
         id={selectId}
+        role="combobox"
         tabIndex={disabled ? -1 : 0}
+        aria-labelledby={labelId}
+        aria-describedby={errorId}
+        aria-invalid={isInvalid || undefined}
         aria-expanded={isOpen}
         aria-controls={listboxId}
         aria-haspopup="listbox"
         aria-disabled={disabled || undefined}
         aria-activedescendant={
-          isOpen && highlightedIndex !== null
-            ? `${listboxId}-option-${highlightedIndex}`
-            : undefined
+          isOpen ? getOptionId(highlightedIndex) : undefined
         }
         onClick={toggleSelect}
-        onKeyDown={handleKeyPress}
-        className={`flex gap-4 items-center justify-between w-full p-2 border outline-none border-gray-300 bg-white rounded-sm ${!disabled ? "focus-within:ring-1 ring-red-300 cursor-pointer" : "cursor-default bg-gray-100 text-gray-400"} `}
+        onKeyDown={handleKeyDown}
+        className={`flex gap-4 items-center justify-between w-full min-h-11 p-2 border rounded-sm bg-white outline-none ${
+          isInvalid ? "border-red-700 border-2" : "border-gray-400"
+        } ${
+          !disabled
+            ? "focus-visible:ring-2 focus-visible:ring-red-600 cursor-pointer"
+            : "cursor-default bg-gray-100 text-gray-500"
+        }`}
       >
         <span className="w-full flex border-r items-center border-gray-400 gap-1 flex-wrap pr-2">
-          {displaySelectValue}
+          {selectedOptions.length > 0 ? (
+            selectedOptions.map((option) =>
+              multiple ? (
+                <span
+                  key={option.value}
+                  className="flex items-center gap-1 rounded-sm bg-red-600 px-2 py-0.5 text-sm text-white"
+                >
+                  <span className="sr-only">{option.label}</span>
+                  <span aria-hidden="true">{option.value}</span>
+
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    aria-hidden="true"
+                    title={`Ukloni ${option.label}`}
+                    disabled={disabled}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onChange?.(option.value);
+                    }}
+                    className="cursor-pointer rounded-sm p-1 hover:bg-red-700"
+                  >
+                    <FaX aria-hidden="true" className="text-xs" />
+                  </button>
+                </span>
+              ) : (
+                <span key={option.value}>{option.label}</span>
+              ),
+            )
+          ) : (
+            <span className="text-gray-600">{placeholder}</span>
+          )}
         </span>
         {!isOpen ? (
           <FaCaretDown aria-hidden="true" />
@@ -268,44 +313,53 @@ const Select: React.FC<SelectProps> = ({
         )}
       </div>
 
-      {isOpen && (
+      <div
+        className={`fixed inset-x-0 top-0 bottom-0 z-50 flex items-center justify-center bg-black/40
+            md:absolute md:inset-x-auto md:px-0 px-3 md:left-0 md:right-0 md:bg-transparent ${hasSpaceBelow ? "md:top-full md:bottom-auto md:mt-1" : "md:top-auto md:bottom-full md:mb-1"} ${isOpen ? "" : "hidden"}`}
+        onClick={closeSelect}
+      >
         <div
-          className={`fixed inset-x-0 top-0 bottom-0 z-50 flex items-center justify-center bg-black/40 
-            md:absolute md:inset-x-auto md:px-0 px-3 md:left-0 md:right-0 md:bg-transparent ${hasSpaceBelow ? "md:top-full md:bottom-auto md:mt-1" : "md:top-auto md:bottom-full md:mb-1"}`}
-          onClick={closeSelect}
+          ref={optionsContainerRef}
+          id={listboxId}
+          role="listbox"
+          aria-labelledby={labelId}
+          aria-multiselectable={multiple || undefined}
+          className="max-h-7/12 w-sm max-w-full overflow-y-auto rounded-md bg-white shadow-md md:max-h-64 md:w-full"
+          onClick={(event) => event.stopPropagation()}
         >
-          <div
-            ref={optionsContainerRef}
-            id={listboxId}
-            role="listbox"
-            aria-multiselectable={multiple || undefined}
-            className="max-h-7/12 w-sm overflow-y-auto rounded-md bg-white shadow-md md:max-h-64 md:w-full"
-            onClick={(event) => event.stopPropagation()}
-          >
-            {options.map((option, index) => {
-              const isSelected = selectedValues.includes(option.value);
-              const isHighlighted = highlightedIndex === index;
+          {options.map((option, index) => {
+            const isSelected = selectedValues.includes(option.value);
+            const isHighlighted = isOpen && highlightedIndex === index;
 
-              return (
-                <button
-                  key={option.value}
-                  id={`${listboxId}-option-${index}`}
-                  ref={(element) => {
-                    optionsRef.current[index] = element;
-                  }}
-                  type="button"
-                  role="option"
-                  aria-selected={isSelected}
-                  onClick={() => selectItem(option.value)}
-                  className={`w-full p-3 text-left outline-none ${isHighlighted ? "bg-red-400 text-white" : isSelected ? "bg-red-600 text-white" : "hover:bg-red-400 hover:text-white"}`}
-                >
-                  {option.label}
-                </button>
-              );
-            })}
-          </div>
+            return (
+              <div
+                key={option.value}
+                id={getOptionId(index)}
+                ref={(element) => {
+                  optionsRef.current[index] = element;
+                }}
+                role="option"
+                aria-selected={isSelected}
+                onClick={() => {
+                  setHighlightedIndex(index);
+                  selectItem(option.value);
+                }}
+                onMouseMove={() => setHighlightedIndex(index)}
+                className={`flex w-full cursor-pointer items-center justify-between gap-3 p-3 text-left ${
+                  isHighlighted
+                    ? "bg-red-500 text-white"
+                    : isSelected
+                      ? "bg-red-50 text-red-800"
+                      : ""
+                }`}
+              >
+                {option.label}
+                {isSelected && <span aria-hidden="true">✓</span>}
+              </div>
+            );
+          })}
         </div>
-      )}
+      </div>
     </div>
   );
 };

@@ -1,29 +1,51 @@
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, {
+  useState,
+  useEffect,
+  useCallback,
+  useId,
+  useMemo,
+  useRef,
+} from "react";
 import { FaExchangeAlt } from "react-icons/fa";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 
 import Container from "../components/layout/Container";
 
 import List from "../components/common/List";
+import {
+  NOTE_LIABILITY,
+  NOTE_NOT_FOR_NEW_CONTRACTS,
+  NOTE_PURPOSE,
+} from "../constants/notes";
 import Select from "../components/common/Select";
 import Button from "../components/common/Button";
 import Input from "../components/common/Input";
-import Table from "../components/common/Table";
+import Table, { type TableHeader } from "../components/common/Table";
+import StatusMessage from "../components/common/StatusMessage";
 import Loader from "../components/common/Loader";
 
 import { useGetListings } from "../hooks/useGetListing";
 
-import { convertToDateString } from "../utils/dateUtils";
+import { formatISODate, toISODate } from "../utils/dateUtils";
+import { parseRate } from "../utils/dataUtils";
 
-import { MOCK_CONFIG } from "../services/mock/mockData";
+import { USE_MOCK_DATA, type HnbRate } from "../services/api/hnbApi";
+import {
+  BASE_CURRENCY,
+  CONVERSION_OPTIONS,
+  isConversionCurrency,
+} from "../constants/currencies";
 
 const NOTES = [
-  'Srednji tečajevi za euro u odnosu na druge valute koji su objavljeni u tečajnoj listi HNB-a imaju za cilj pružiti informaciju o tečaju eura u odnosu na druge valute u specifičnom vremenskom razdoblju na datum objave tečajne liste i kao takvi se mogu koristiti isključivo u svrhe predviđene odredbom članka 17. stavka 2. Zakona o uvođenju eura kao službene valute u Republici Hrvatskoj <strong>("Narodne novine" broj 57/2022 i 88/2022).</strong>',
-  "Srednji tečajevi HNB-a nisu namijenjeni za korištenje u pravnim poslovima koji su nastali nakon uvođenja eura kao službene valute u Republici Hrvatskoj, niti bi se oni trebali koristiti, direktno ili indirektno (kao referentna vrijednost) za sklapanje bilo kojih novih pravnih poslova, već je njihovo korištenje ograničeno na pravne poslove u kojima je pozivanje na srednji tečaj HNB-a određeno prije datuma uvođenja eura, osim ako nekim propisom nije drugačije uređeno.",
-  "HNB ne može biti odgovoran za korištenje podataka o srednjim tečajevima HNB-a u svrhe za koje to nije namijenjeno.",
-  `Izračun konverzije temelji se na srednjim tečajevima HNB-a i <strong>informativnog</strong> je karaktera.`,
+  NOTE_PURPOSE,
+  NOTE_NOT_FOR_NEW_CONTRACTS,
+  NOTE_LIABILITY,
+  <>
+    Izračun konverzije temelji se na srednjim tečajevima HNB-a i{" "}
+    <strong>informativnog</strong> je karaktera.
+  </>,
   "Odabirom početne i ciljne valute i unosom iznosa možete provjeriti iznos u ciljanoj valuti.",
-] as const;
+];
 
 const HEADERS = [
   {
@@ -51,190 +73,213 @@ const HEADERS = [
     value: "prodajni_tecaj",
     isNumber: true,
   },
-] as const;
-
-const CURRENCIES = [
-  {
-    value: "EUR",
-    label: "Euro",
-  },
-  {
-    value: "AUD",
-    label: "Australski dolar",
-  },
-  {
-    value: "CAD",
-    label: "Kanadski dolar",
-  },
-  {
-    value: "CZK",
-    label: "Češka kruna",
-  },
-  {
-    value: "DKK",
-    label: "Danska kruna",
-  },
-  {
-    value: "HUF",
-    label: "Mađarska forinta",
-  },
-  {
-    value: "JPY",
-    label: "Japanski yen",
-  },
-  {
-    value: "NOK",
-    label: "Norveška kruna",
-  },
-  {
-    value: "SEK",
-    label: "Švedska kruna",
-  },
-  {
-    value: "CHF",
-    label: "Švicarski franak",
-  },
-  {
-    value: "GBP",
-    label: "Britanska funta",
-  },
-  {
-    value: "USD",
-    label: "Američki dolar",
-  },
-  {
-    value: "BAM",
-    label: "Bosanska marka",
-  },
-  {
-    value: "PLN",
-    label: "Poljski zlot",
-  },
-] as const;
+] as const satisfies readonly TableHeader[];
 
 const KEYS = ["valuta", "drzava"] as const;
 
-type ExchangeRate = Record<string, string>;
+const DEFAULT_FROM = BASE_CURRENCY;
+const DEFAULT_TO = "AUD";
+const DEFAULT_AMOUNT = "1";
 
-const convertCurrency = (
-  amount: string,
-  fromCurrency: string,
-  toCurrency: string,
-  currencies: ExchangeRate[],
-) => {
-  if (fromCurrency === toCurrency) return Number(amount);
+const AMOUNT_URL_DELAY_MS = 300;
 
-  const fromRate =
-    fromCurrency === "EUR"
-      ? 1
-      : Number(
-          currencies
-            .find((curr) => curr.valuta === fromCurrency)
-            ?.srednji_tecaj.replace(",", "."),
-        );
+const AMOUNT_PATTERN = /^\d*[.,]?\d*$/;
 
-  const toRate =
-    toCurrency === "EUR"
-      ? 1
-      : Number(
-          currencies
-            .find((curr) => curr.valuta === toCurrency)
-            ?.srednji_tecaj.replace(",", "."),
-        );
+const parseAmount = (value: string): number =>
+  value.trim() === "" ? Number.NaN : Number(value.replace(",", "."));
 
-  if (!fromRate || !toRate) return 0;
+const amountFormatter = new Intl.NumberFormat("hr-HR", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 4,
+});
 
-  return (Number(amount) / fromRate) * toRate;
+const rateFormatter = new Intl.NumberFormat("hr-HR", {
+  maximumFractionDigits: 6,
+});
+
+const getRatePerEuro = (currency: string, rates: HnbRate[]): number => {
+  if (currency === BASE_CURRENCY) return 1;
+
+  return parseRate(
+    rates.find((rate) => rate.valuta === currency)?.srednji_tecaj,
+  );
 };
 
-const ExchangeConversion: React.FC = React.memo(() => {
-  const [fromCurr, setFromCurr] = useState<string>("");
-  const [toCurr, setToCurr] = useState<string>("");
-  const [fromValue, setFromValue] = useState<string>("");
-  const [data, setData] = useState<ExchangeRate[]>([]);
+const convertCurrency = (
+  amount: number,
+  fromCurrency: string,
+  toCurrency: string,
+  rates: HnbRate[],
+): number | null => {
+  if (!Number.isFinite(amount)) return null;
+  if (fromCurrency === toCurrency) return amount;
 
-  const navigate = useNavigate();
-  const location = useLocation();
+  const fromRate = getRatePerEuro(fromCurrency, rates);
+  const toRate = getRatePerEuro(toCurrency, rates);
+
+  if (!fromRate || !toRate) return null;
+
+  return (amount / fromRate) * toRate;
+};
+
+const ExchangeConversion: React.FC = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const id = useId();
+  const amountId = `${id}-amount`;
+  const resultId = `${id}-result`;
+  const fromLegendId = `${id}-from`;
+  const toLegendId = `${id}-to`;
+
+  const fromParam = searchParams.get("valuta_iz");
+  const toParam = searchParams.get("valuta_u");
+  const fromCurr = isConversionCurrency(fromParam) ? fromParam : DEFAULT_FROM;
+  const toCurr = isConversionCurrency(toParam) ? toParam : DEFAULT_TO;
+  const amountParam = searchParams.get("iznos");
+  const amountFromUrl =
+    amountParam !== null && AMOUNT_PATTERN.test(amountParam)
+      ? amountParam
+      : DEFAULT_AMOUNT;
+
+  const [fromValue, setFromValue] = useState(amountFromUrl);
+  const lastWrittenAmount = useRef(amountFromUrl);
+
+  const [data, setData] = useState<HnbRate[]>([]);
 
   const { getListing, loading, error } = useGetListings();
 
+  const updateParams = useCallback(
+    (changes: Record<string, string>) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+
+          for (const [key, value] of Object.entries(changes)) {
+            next.set(key, value);
+          }
+
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
+
   const toValue = useMemo(
-    () => convertCurrency(fromValue, fromCurr, toCurr, data),
+    () => convertCurrency(parseAmount(fromValue), fromCurr, toCurr, data),
     [fromValue, fromCurr, toCurr, data],
   );
 
   const switchCurrencies = useCallback(() => {
-    setFromCurr(toCurr);
-    setToCurr(fromCurr);
-  }, [fromCurr, toCurr]);
+    updateParams({ valuta_iz: toCurr, valuta_u: fromCurr });
+  }, [fromCurr, toCurr, updateParams]);
 
   const handleValueChange = useCallback(
     (event: React.ChangeEvent<HTMLInputElement>) => {
-      const value = event.target.value;
+      const value = event.target.value.replace(/\s/g, "");
 
-      if (value === "" || Number(value) > 0) setFromValue(value);
+      if (AMOUNT_PATTERN.test(value)) setFromValue(value);
     },
     [],
   );
 
-  const updateUrl = useCallback(() => {
-    if (!fromCurr || !toCurr) return;
-
-    const params = new URLSearchParams({
-      valuta_iz: fromCurr,
-      iznos: String(fromValue),
-      valuta_u: toCurr,
-    });
-
-    navigate(`/konverzija_tecaja?${params.toString()}`, {
-      replace: true,
-    });
-  }, [fromCurr, toCurr, fromValue, navigate]);
-
   useEffect(() => {
-    const search = new URLSearchParams(location.search);
-
-    const currencyFrom = search.get("valuta_iz");
-    const currencyTo = search.get("valuta_u");
-    const amount = search.get("iznos");
-
-    if (currencyFrom) setFromCurr(currencyFrom);
-    if (currencyTo) setToCurr(currencyTo);
-    if (amount) {
-      const parsedAmount = Number(amount);
-
-      if (Number.isFinite(parsedAmount)) setFromValue(amount);
+    if (amountFromUrl !== lastWrittenAmount.current) {
+      lastWrittenAmount.current = amountFromUrl;
+      setFromValue(amountFromUrl);
     }
-  }, [location.search]);
+  }, [amountFromUrl]);
 
   useEffect(() => {
-    const loadData = async () => {
-      const result = await getListing(
-        convertToDateString(new Date(), "YYYY-MM-DD"),
-      );
+    if (fromValue === lastWrittenAmount.current) return;
 
-      setData(result ?? []);
-    };
+    const timer = window.setTimeout(() => {
+      lastWrittenAmount.current = fromValue;
+      updateParams({ iznos: fromValue });
+    }, AMOUNT_URL_DELAY_MS);
 
-    void loadData();
+    return () => window.clearTimeout(timer);
+  }, [fromValue, updateParams]);
+
+  const loadData = useCallback(async () => {
+    const result = await getListing(toISODate(new Date()));
+
+    if (result) setData(result);
   }, [getListing]);
 
   useEffect(() => {
-    if (!fromCurr || !toCurr) return;
+    void loadData();
+  }, [loadData]);
 
-    const timer = window.setTimeout(updateUrl, 100);
+  const rateSummary = useMemo(() => {
+    if (!data.length || fromCurr === toCurr) return null;
 
-    return () => window.clearTimeout(timer);
-  }, [fromCurr, toCurr, fromValue, updateUrl]);
+    const rate = convertCurrency(1, fromCurr, toCurr, data);
 
-  useEffect(() => {
-    window.scroll(0, 0);
-  }, []);
+    return rate === null
+      ? null
+      : `1 ${fromCurr} = ${rateFormatter.format(rate)} ${toCurr}`;
+  }, [data, fromCurr, toCurr]);
+
+  const renderResult = () => {
+    if (loading) return "…";
+    if (toValue === null) return "–";
+
+    return `${amountFormatter.format(toValue)} ${toCurr}`;
+  };
+
+  const renderRates = () => {
+    if (loading) return <Loader label="Učitavanje tečajne liste…" />;
+
+    if (error)
+      return (
+        <StatusMessage variant="error" onRetry={loadData}>
+          {error}
+        </StatusMessage>
+      );
+
+    if (!data.length)
+      return (
+        <StatusMessage>Današnja tečajna lista još nije dostupna.</StatusMessage>
+      );
+
+    return (
+      <>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-xl text-gray-800">
+          <dt className="font-bold">Broj tečajnice:</dt>
+          <dd>{data[0].broj_tecajnice}</dd>
+          <dt className="font-bold">Datum primjene:</dt>
+          <dd>{formatISODate(data[0].datum_primjene)}</dd>
+        </dl>
+
+        {USE_MOCK_DATA && (
+          <small>
+            Ova tablica koristi testne podatke te će biti ažurirana za prikaz
+            stvarnih podataka
+          </small>
+        )}
+        <Table
+          headers={HEADERS}
+          data={data}
+          caption="Današnja tečajna lista HNB-a"
+          filterable
+          filterableKeys={KEYS}
+        />
+      </>
+    );
+  };
+
+  const amountIsInvalid =
+    fromValue !== "" && !Number.isFinite(parseAmount(fromValue));
 
   return (
     <>
+      <title>Konverzija valuta | HNB tečajne liste</title>
       <Container spacing="medium">
-        <h2 className="text-3xl text-gray-800">Konverzija valuta</h2>
+        <h1 className="text-3xl md:text-4xl font-semibold text-gray-800">
+          Konverzija valuta
+        </h1>
 
         <p className="text-lg text-gray-800 max-w-5xl">
           Konverzija valuta temelji se na službenim podacima Hrvatske narodne
@@ -245,112 +290,90 @@ const ExchangeConversion: React.FC = React.memo(() => {
         </p>
       </Container>
       <Container hasBackground spacing="medium">
-        <strong className="text-xl text-red-600 max-w-5xl">Napomena</strong>
+        <h2 className="text-xl font-bold text-red-700">Napomena</h2>
 
-        <List content={[...NOTES]} listType="decimal" />
+        <List content={NOTES} listType="decimal" />
 
-        {loading ? (
-          <Loader />
-        ) : error ? (
-          <p className="text-red-600 text-lg">{error}</p>
-        ) : (
-          <form
-            className="w-full md:max-w-6/12 flex items-center justify-center gap-4 mt-10 md:flex-row flex-col"
-            onSubmit={(event) => event.preventDefault()}
-          >
-            <fieldset className="w-full flex flex-col justify-between gap-2">
-              <label
-                htmlFor="currencyFrom"
-                className="text-lg text-red-600 font-bold"
-              >
-                Iz valute
-              </label>
-              <Select
-                id="currencyFrom"
-                options={[...CURRENCIES]}
-                value={fromCurr}
-                onChange={setFromCurr}
-              />
-              <Input
-                id="valueFrom"
-                type="text"
-                inputMode="numeric"
-                value={fromValue}
-                onChange={handleValueChange}
-              />
-            </fieldset>
-            <Button
-              variant="primary"
-              type="button"
-              onClick={switchCurrencies}
-              className="mb-3.5"
-              aria-label="Zamjeni valute"
+        <form
+          className="w-full md:max-w-3xl flex items-stretch md:items-end justify-center gap-4 mt-10 md:flex-row flex-col"
+          onSubmit={(event) => event.preventDefault()}
+        >
+          <fieldset className="w-full flex flex-col gap-2">
+            <legend
+              id={fromLegendId}
+              className="mb-2 text-lg text-red-700 font-bold"
             >
-              <FaExchangeAlt aria-hidden="true" />
-            </Button>
-            <fieldset className="w-full flex flex-col justify-between gap-2">
-              <label
-                htmlFor="currencyTo"
-                className="text-lg text-red-600 font-bold"
-              >
-                U valutu
-              </label>
-              <Select
-                id="currencyTo"
-                options={[...CURRENCIES]}
-                value={toCurr}
-                onChange={setToCurr}
-              />
-              <Input
-                id="valueTo"
-                readOnly
-                value={toValue}
-                aria-label="Konvertirani iznos"
-              />
-            </fieldset>
-          </form>
+              Iz valute
+            </legend>
+            <Select
+              labelId={fromLegendId}
+              options={CONVERSION_OPTIONS}
+              value={fromCurr}
+              onChange={(value) => updateParams({ valuta_iz: value })}
+            />
+            <label htmlFor={amountId} className="font-semibold text-gray-800">
+              Iznos
+            </label>
+            <Input
+              id={amountId}
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              enterKeyHint="done"
+              value={fromValue}
+              onChange={handleValueChange}
+              aria-invalid={amountIsInvalid || undefined}
+            />
+          </fieldset>
+          <Button
+            variant="primary"
+            type="button"
+            onClick={switchCurrencies}
+            className="self-center md:mb-1 min-h-11"
+            aria-label="Zamijeni valute"
+          >
+            <FaExchangeAlt aria-hidden="true" />
+          </Button>
+          <fieldset className="w-full flex flex-col gap-2">
+            <legend
+              id={toLegendId}
+              className="mb-2 text-lg text-red-700 font-bold"
+            >
+              U valutu
+            </legend>
+            <Select
+              labelId={toLegendId}
+              options={CONVERSION_OPTIONS}
+              value={toCurr}
+              onChange={(value) => updateParams({ valuta_u: value })}
+            />
+            <label htmlFor={resultId} className="font-semibold text-gray-800">
+              Preračunati iznos
+            </label>
+            <output
+              id={resultId}
+              htmlFor={amountId}
+              className="flex min-h-11 w-full items-center rounded-sm border border-gray-400 bg-gray-100 p-2 text-lg font-semibold tabular-nums"
+            >
+              {renderResult()}
+            </output>
+          </fieldset>
+        </form>
+
+        {rateSummary && (
+          <p className="text-gray-800">
+            Tečaj korišten za izračun:{" "}
+            <strong className="tabular-nums">{rateSummary}</strong>
+          </p>
         )}
       </Container>
-      <Container spacing="medium">
+      <Container spacing="medium" aria-busy={loading}>
         <h2 className="text-3xl text-gray-800 mb-6">Prikaz današnjeg tečaja</h2>
 
-        {loading && <Loader />}
-        {!loading && error && <p className="text-red-600 text-lg">{error}</p>}
-        {!loading && data.length > 0 && (
-          <>
-            <div className="flex flex-col gap-3">
-              <strong className="text-xl text-gray-800">
-                Broj tečajnice:{" "}
-                <span className="font-normal">{data[0].broj_tecajnice}</span>
-              </strong>
-              <strong className="text-xl text-gray-800">
-                Datum primjene:{" "}
-                <span className="font-normal">
-                  {convertToDateString(
-                    new Date(data[0].datum_primjene),
-                    "DD.MM.YYYY",
-                  )}
-                </span>
-              </strong>
-
-              {MOCK_CONFIG.enableMockData && (
-                <small>
-                  Ova tablica koristi testne podatke te će biti ažurirana za
-                  prikaz stvarnih podataka
-                </small>
-              )}
-            </div>
-            <Table
-              headers={[...HEADERS]}
-              data={data}
-              filterable
-              filterableKeys={[...KEYS]}
-            />
-          </>
-        )}
+        {renderRates()}
       </Container>
     </>
   );
-});
+};
 
 export default ExchangeConversion;

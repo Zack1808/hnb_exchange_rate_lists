@@ -1,6 +1,6 @@
-import { CURRENCY_COLORS } from "../components/common/Chart";
+import { type CurrencyCode } from "../constants/currencies";
 
-export type Currency = keyof typeof CURRENCY_COLORS;
+export type Currency = CurrencyCode;
 
 export type ChartData = {
   datum_primjene: string;

@@ -1,14 +1,18 @@
 import React from "react";
 
-const Loader: React.FC = () => {
+interface LoaderProps {
+  label?: string;
+}
+
+const Loader: React.FC<LoaderProps> = ({ label = "Učitavanje…" }) => {
   return (
     <div
-      className="w-full h-full flex justify-center items-center"
+      className="w-full h-full flex justify-center items-center py-6"
       role="status"
-      aria-label="Učitavanje"
     >
+      <span className="sr-only">{label}</span>
       <div
-        className="animate-spin bg-conic-180 from-transparent from-20% via-red-500 to-transparent rounded-full p-2.5 "
+        className="motion-safe:animate-spin bg-conic-180 from-transparent from-20% via-red-500 to-transparent rounded-full p-2.5"
         aria-hidden="true"
       >
         <div className="bg-white rounded-full p-10"></div>

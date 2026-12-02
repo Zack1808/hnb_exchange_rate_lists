@@ -7,17 +7,21 @@ on:
   issues:
     types: [opened]
 
+permissions:
+  issues: write
+  pull-requests: write
+
 jobs:
   greeting-contributers:
     runs-on: ubuntu-latest
     steps:
       - name: Greet new contributers
-        uses: actions/github-script@v5
+        uses: actions/github-script@v7
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
             const comment = "Welcome to the HNB exchange rate lists repository. Thank you for contributing!!!";
-            github.issues.createComment({
+            github.rest.issues.createComment({
               issue_number: context.issue.number,
               owner: context.repo.owner,
               repo: context.repo.repo,
@@ -29,14 +33,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Assign any pull request and issues to the owner of the repository
-        uses: actions/github-script@v5
+        uses: actions/github-script@v7
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
-            github.issues.addAssignees({
+            github.rest.issues.addAssignees({
               issue_number: context.issue.number,
               owner: context.repo.owner,
-              repo: context.repo.repo
+              repo: context.repo.repo,
               assignees: [context.repo.owner]
             });
         if: github.event_name == 'pull_request' || github.event_name == 'issues'

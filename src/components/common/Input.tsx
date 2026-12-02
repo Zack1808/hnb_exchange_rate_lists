@@ -12,7 +12,7 @@ const Input: React.FC<InputProps> = ({
 
   return (
     <input
-      className={`flex gap-4 items-center justify-between w-full p-2 border outline-none border-gray-300 bg-white rounded-sm ${isInteractive ? "focus-within:ring-1 ring-red-300" : "cursor-default"} ${className}`}
+      className={`w-full min-h-11 p-2 text-lg border outline-none border-gray-400 bg-white rounded-sm aria-invalid:border-red-700 aria-invalid:border-2 ${isInteractive ? "focus-visible:ring-2 focus-visible:ring-red-600" : "cursor-default"} ${className}`}
       disabled={disabled}
       readOnly={readOnly}
       {...rest}

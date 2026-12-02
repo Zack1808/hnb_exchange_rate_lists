@@ -1,38 +1,40 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useId, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { FaCaretDown, FaCaretUp } from "react-icons/fa";
 import { ImArrowDown, ImArrowUp } from "react-icons/im";
 
-import Button from "./Button";
+import { parseRate, sortData, type SortDirection } from "../../utils/dataUtils";
 
-import { convertToDateString } from "../../utils/dateUtils";
-import { sortData } from "../../utils/dataUtils";
-
-interface TableHeaders {
+export interface TableHeader {
   title: string;
   value: string;
   isNumber: boolean;
 }
 
-interface LinkColumn {
+export interface LinkColumn {
   targetCol: string;
-  startLink: string;
-  selectedDate: Date;
+  getHref: (row: Record<string, string>) => string;
+  srSuffix?: string;
 }
+
+type Row = Record<string, string>;
 
 interface TableProps {
-  headers: TableHeaders[];
-  data: Record<string, string>[];
+  headers: readonly TableHeader[];
+  data: Row[];
+  caption: string;
+  showCaption?: boolean;
   sortable?: boolean;
-  sortableKeys?: string[];
+  sortableKeys?: readonly string[];
   filterable?: boolean;
-  filterableKeys?: Array<string>;
-  linkCols?: LinkColumn[];
+  filterableKeys?: readonly string[];
+  linkCols?: readonly LinkColumn[];
+  rowKeys?: readonly string[];
 }
 
-interface SortinConfig {
-  headerIndex: number | null;
-  direction: "asc" | "desc";
+interface SortingConfig {
+  key: string | null;
+  direction: SortDirection;
 }
 
 const PERCENTAGE_COLUMNS = new Set([
@@ -40,19 +42,51 @@ const PERCENTAGE_COLUMNS = new Set([
   "postotak_od_pocetka",
 ]);
 
+const SORT_DIRECTION_LABEL: Record<SortDirection, string> = {
+  asc: "uzlazno",
+  desc: "silazno",
+};
+
+const DEFAULT_ROW_KEYS = ["valuta", "datum_primjene"] as const;
+
+const Percentage: React.FC<{ value: string }> = ({ value }) => {
+  const numericValue = parseRate(value);
+
+  const isPositive = numericValue > 0;
+  const isNegative = numericValue < 0;
+
+  return (
+    <span
+      className={`flex items-center justify-center gap-2 ${isPositive ? "text-green-800" : isNegative ? "text-red-700" : ""}`}
+    >
+      {isPositive && <ImArrowUp aria-hidden="true" />}
+      {isNegative && <ImArrowDown aria-hidden="true" />}
+      {isPositive ? "+" : ""}
+      {value}%
+    </span>
+  );
+};
+
 const Table: React.FC<TableProps> = ({
   headers,
   data,
+  caption,
+  showCaption = false,
   sortable = false,
   sortableKeys,
   filterable = false,
   filterableKeys,
   linkCols,
+  rowKeys = DEFAULT_ROW_KEYS,
 }) => {
-  const [inputValue, setInputValue] = useState<string>("");
-  const [sortingConfig, setSortingConfig] = useState<SortinConfig>({
-    headerIndex: null,
-    direction: "desc",
+  const id = useId();
+  const captionId = `${id}-caption`;
+  const filterId = `${id}-filter`;
+
+  const [filterValue, setFilterValue] = useState<string>("");
+  const [sortingConfig, setSortingConfig] = useState<SortingConfig>({
+    key: null,
+    direction: "asc",
   });
 
   const linkColumnsMap = useMemo(
@@ -60,223 +94,215 @@ const Table: React.FC<TableProps> = ({
     [linkCols],
   );
 
-  const handleInputChange = useCallback((event: React.ChangeEvent) => {
-    setInputValue((event.target as HTMLInputElement).value);
-  }, []);
+  const isSortable = (header: TableHeader) =>
+    sortable && (!sortableKeys?.length || sortableKeys.includes(header.value));
 
-  const handleSort = useCallback((index: number) => {
-    const header = headers[index];
-
-    if (sortableKeys?.length && !sortableKeys.includes(header.value)) return;
-
+  const handleSort = (header: TableHeader) => {
     setSortingConfig((prev) => ({
-      headerIndex: index,
+      key: header.value,
       direction:
-        prev.headerIndex === index && prev.direction === "desc"
-          ? "asc"
-          : "desc",
+        prev.key === header.value && prev.direction === "asc" ? "desc" : "asc",
     }));
-  }, []);
+  };
 
-  const dataForRender = useMemo((): Record<string, string>[] => {
-    let result = [...data];
+  const sortedHeader = headers.find(
+    (header) => header.value === sortingConfig.key,
+  );
 
-    if (sortable && sortingConfig.headerIndex !== null) {
-      const header = headers[sortingConfig.headerIndex!];
+  const dataForRender = useMemo((): Row[] => {
+    let result = data;
 
+    if (sortedHeader) {
       result = sortData(
         result,
-        header.value,
+        sortedHeader.value,
         sortingConfig.direction,
-        header.isNumber,
+        sortedHeader.isNumber,
       );
     }
 
-    if (filterable) {
-      const searchTerm = inputValue.trim().toLowerCase();
+    const searchTerm = filterValue.trim().toLocaleLowerCase("hr");
 
-      if (searchTerm) {
-        result = result.filter((row) => {
-          const values = filterableKeys
-            ? filterableKeys.map((key) => row[key])
-            : Object.values(row);
+    if (filterable && searchTerm) {
+      result = result.filter((row) => {
+        const values = filterableKeys
+          ? filterableKeys.map((key) => row[key] ?? "")
+          : Object.values(row);
 
-          return values.some((value) =>
-            value.toLowerCase().includes(searchTerm),
-          );
-        });
-      }
+        return values.some((value) =>
+          value.toLocaleLowerCase("hr").includes(searchTerm),
+        );
+      });
     }
 
     return result;
   }, [
-    filterable,
-    filterableKeys,
     data,
-    inputValue,
-    sortable,
-    sortingConfig,
-    headers,
+    sortedHeader,
+    sortingConfig.direction,
+    filterable,
+    filterValue,
+    filterableKeys,
   ]);
 
-  const renderPercentage = useCallback((value: string) => {
-    const numericValue = Number(value.replace(",", "."));
+  const statusMessage = [
+    sortedHeader
+      ? `Sortirano po stupcu ${sortedHeader.title}, ${SORT_DIRECTION_LABEL[sortingConfig.direction]}.`
+      : "",
+    filterValue.trim()
+      ? `Prikazano ${dataForRender.length} od ${data.length} redaka.`
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
-    const isPositive = numericValue > 0;
-    const isNegative = numericValue < 0;
+  const renderCellContent = (row: Row, header: TableHeader) => {
+    const value = row[header.value] ?? "";
+    const content = PERCENTAGE_COLUMNS.has(header.value) ? (
+      <Percentage value={value} />
+    ) : (
+      value
+    );
+
+    const link = linkColumnsMap.get(header.value);
+
+    if (!link) {
+      return (
+        <div className="flex items-center justify-center px-4 py-2 md:py-4">
+          {content}
+        </div>
+      );
+    }
 
     return (
-      <span
-        className={`flex items-center justify-center gap-2 ${isPositive ? "text-green-700" : isNegative ? "text-red-500" : ""}`}
+      <Link
+        to={link.getHref(row)}
+        className="flex items-center justify-center px-4 py-2 font-semibold text-red-700 underline underline-offset-4 outline-none hover:text-red-500 focus-visible:inset-ring-2 focus-visible:inset-ring-red-600 md:py-4"
       >
-        {isPositive ? (
-          <ImArrowUp aria-hidden="true" />
-        ) : isNegative ? (
-          <ImArrowDown aria-hidden="true" />
-        ) : null}{" "}
-        {value}%
-      </span>
+        {content}
+        {link.srSuffix && <span className="sr-only">{link.srSuffix}</span>}
+      </Link>
     );
-  }, []);
-
-  const getCellContent = useCallback(
-    (row: Record<string, string>, column: TableHeaders) => {
-      const value = row[column.value];
-
-      if (PERCENTAGE_COLUMNS.has(column.value)) {
-        return renderPercentage(value);
-      }
-
-      return value;
-    },
-    [renderPercentage],
-  );
-
-  const getLinkUrl = useCallback(
-    (row: Record<string, string>, link: LinkColumn) => {
-      const toDate = new Date(link.selectedDate);
-      const fromDate = new Date(link.selectedDate);
-
-      fromDate.setDate(fromDate.getDate() - 10);
-
-      const params = new URLSearchParams({
-        valuta: JSON.stringify([row[link.targetCol]]),
-        datum_primjene_od: convertToDateString(fromDate, "YYYY-MM-DD"),
-        datum_primjene_do: convertToDateString(toDate, "YYYY-MM-DD"),
-        prikaz: "table",
-      });
-
-      return `${link.startLink}${params.toString()}`;
-    },
-    [],
-  );
-
-  const renderCell = useCallback(
-    (row: Record<string, string>, column: TableHeaders) => {
-      const link = linkColumnsMap.get(column.value);
-      const content = getCellContent(row, column);
-
-      if (!link) {
-        return (
-          <div className="flex items-center justify-center px-4 py-2 md:py-4">
-            {content}
-          </div>
-        );
-      }
-
-      return (
-        <Link
-          to={getLinkUrl(row, link)}
-          className="flex items-center justify-center px-4 py-2 outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-red-300 md:py-4"
-        >
-          {content}
-        </Link>
-      );
-    },
-    [getCellContent, getLinkUrl, linkColumnsMap],
-  );
-
-  const renderHeaderData = useCallback(
-    (header: TableHeaders, index: number) => {
-      const isSortable =
-        sortable &&
-        (!sortableKeys?.length || sortableKeys.includes(header.value));
-
-      const isActiveSort = sortingConfig.headerIndex === index;
-
-      if (!isSortable)
-        return (
-          <span className="flex w-full justify-center px-4 py-2 md:py-4">
-            {header.title}
-          </span>
-        );
-
-      return (
-        <Button
-          type="button"
-          onClick={() => handleSort(index)}
-          className="w-full max-w-none items-center justify-center px-4 py-2 md:py-4 outline-none focus-visible:inset-ring-4 focus-visible:inset-ring-red-200"
-          aria-label={`Sortiraj po ${header.title}`}
-          aria-pressed={isActiveSort}
-        >
-          {header.title}
-
-          {isActiveSort &&
-            (sortingConfig.direction === "desc" ? (
-              <FaCaretDown aria-hidden="true" />
-            ) : (
-              <FaCaretUp aria-hidden="true" />
-            ))}
-        </Button>
-      );
-    },
-    [sortable, sortingConfig, handleSort, sortingConfig],
-  );
+  };
 
   return (
     <div className="w-full flex flex-col gap-5 mt-5 items-start">
       {filterable && (
-        <input
-          type="text"
-          value={inputValue}
-          onChange={handleInputChange}
-          className="w-full p-2 bg-gray-50 border border-gray-300 rounded-sm outline-none text-lg text-gray-800 placeholder:text-gray-400 focus:ring focus:ring-red-300"
-          placeholder="Filtriraj po državi, valuti..."
-          aria-label="Filtriraj tablicu"
-        />
+        <div className="flex w-full flex-col gap-2">
+          <label htmlFor={filterId} className="text-lg font-bold text-red-700">
+            Filtriraj tablicu
+          </label>
+          <input
+            id={filterId}
+            type="search"
+            value={filterValue}
+            onChange={(event) => setFilterValue(event.target.value)}
+            className="w-full p-2 bg-white border border-gray-400 rounded-sm text-lg text-gray-800 placeholder:text-gray-500 outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+            placeholder="npr. USD, Japan, 840…"
+            autoComplete="off"
+          />
+        </div>
       )}
 
-      <div className="overflow-x-auto w-full rounded-sm">
-        <table className="w-full text-lg">
+      <p role="status" className="sr-only">
+        {statusMessage}
+      </p>
+
+      <div
+        role="region"
+        aria-labelledby={captionId}
+        tabIndex={0}
+        className="overflow-x-auto w-full rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+      >
+        <table className="w-full min-w-max text-lg tabular-nums">
+          <caption
+            id={captionId}
+            className={
+              showCaption
+                ? "mb-3 text-left text-xl font-semibold text-gray-800"
+                : "sr-only"
+            }
+          >
+            {caption}
+          </caption>
           <thead>
             <tr className="divide-x divide-red-400">
-              {headers.map((header, index) => (
-                <th
-                  key={header.value}
-                  className={`bg-red-600 text-white first:sticky first:left-0 first:z-10`}
-                >
-                  {renderHeaderData(header, index)}
-                </th>
-              ))}
+              {headers.map((header, index) => {
+                const isActiveSort = sortingConfig.key === header.value;
+
+                return (
+                  <th
+                    key={header.value}
+                    scope="col"
+                    aria-sort={
+                      isActiveSort
+                        ? sortingConfig.direction === "asc"
+                          ? "ascending"
+                          : "descending"
+                        : undefined
+                    }
+                    className={`bg-red-600 text-white font-semibold ${index === 0 ? "sticky left-0 z-10" : ""}`}
+                  >
+                    {isSortable(header) ? (
+                      <button
+                        type="button"
+                        onClick={() => handleSort(header)}
+                        aria-description="Stupac se može sortirati"
+                        className="flex w-full min-h-6 cursor-pointer items-center justify-center gap-2 px-4 py-2 font-semibold outline-none hover:bg-red-500 focus-visible:inset-ring-4 focus-visible:inset-ring-white md:py-4"
+                      >
+                        {header.title}
+                        {isActiveSort &&
+                          (sortingConfig.direction === "asc" ? (
+                            <FaCaretUp aria-hidden="true" />
+                          ) : (
+                            <FaCaretDown aria-hidden="true" />
+                          ))}
+                      </button>
+                    ) : (
+                      <span className="flex w-full justify-center px-4 py-2 md:py-4">
+                        {header.title}
+                      </span>
+                    )}
+                  </th>
+                );
+              })}
             </tr>
           </thead>
 
           <tbody>
-            {dataForRender.map((item, rowIndex) => (
+            {dataForRender.map((row) => (
               <tr
-                key={rowIndex}
+                key={rowKeys.map((key) => row[key]).join("|")}
                 className="divide-x divide-gray-300 odd:bg-gray-200 even:bg-gray-50"
               >
-                {headers.map((header) => (
-                  <td
-                    key={header.value}
-                    className="first:sticky first:left-0 first:z-10 bg-inherit"
-                  >
-                    {renderCell(item, header)}
-                  </td>
-                ))}
+                {headers.map((header, index) =>
+                  index === 0 ? (
+                    <th
+                      key={header.value}
+                      scope="row"
+                      className="sticky left-0 z-10 bg-inherit font-normal"
+                    >
+                      {renderCellContent(row, header)}
+                    </th>
+                  ) : (
+                    <td key={header.value}>{renderCellContent(row, header)}</td>
+                  ),
+                )}
               </tr>
             ))}
+
+            {dataForRender.length === 0 && (
+              <tr>
+                <td
+                  colSpan={headers.length}
+                  className="bg-gray-50 px-4 py-6 text-center text-gray-700"
+                >
+                  {filterValue.trim()
+                    ? `Nema rezultata za „${filterValue.trim()}”.`
+                    : "Nema podataka za prikaz."}
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>

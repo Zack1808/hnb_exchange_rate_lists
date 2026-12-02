@@ -12,8 +12,9 @@ import {
 } from "recharts";
 
 import { type ChartData, type Currency } from "../../types/chart";
+import { CURRENCIES } from "../../constants/currencies";
 
-import { convertToDateString } from "../../utils/dateUtils";
+import { formatISODate, parseISODate } from "../../utils/dateUtils";
 
 const MONTHS = [
   "Sij",
@@ -29,61 +30,6 @@ const MONTHS = [
   "Stu",
   "Pro",
 ] as const;
-
-export const CURRENCY_COLORS = {
-  AUD: {
-    primary: "#2563EB",
-    secondary: "#93C5FD",
-  },
-  BAM: {
-    primary: "#16A34A",
-    secondary: "#86EFAC",
-  },
-  CAD: {
-    primary: "#DC2626",
-    secondary: "#FCA5A5",
-  },
-  CHF: {
-    primary: "#9333EA",
-    secondary: "#D8B4FE",
-  },
-  CZK: {
-    primary: "#EA580C",
-    secondary: "#FDBA74",
-  },
-  DKK: {
-    primary: "#0891B2",
-    secondary: "#67E8F9",
-  },
-  GBP: {
-    primary: "#4F46E5",
-    secondary: "#A5B4FC",
-  },
-  HUF: {
-    primary: "#CA8A04",
-    secondary: "#FDE047",
-  },
-  JPY: {
-    primary: "#DB2777",
-    secondary: "#F9A8D4",
-  },
-  NOK: {
-    primary: "#0F766E",
-    secondary: "#5EEAD4",
-  },
-  PLN: {
-    primary: "#7C3AED",
-    secondary: "#C4B5FD",
-  },
-  SEK: {
-    primary: "#0284C7",
-    secondary: "#7DD3FC",
-  },
-  USD: {
-    primary: "#15803D",
-    secondary: "#86EFAC",
-  },
-};
 
 const BASE_Y_AXIS_LABEL = "Rast/pad tečaja";
 
@@ -120,7 +66,7 @@ const getChangeClassName = (value: string | number | undefined) => {
     return "flex items-center justify-center gap-2";
   }
 
-  return `flex items-center justify-center gap-2 ${numericValue < 0 ? "text-red-600" : "text-green-700"}`;
+  return `flex items-center justify-center gap-2 ${numericValue < 0 ? "text-red-700" : "text-green-800"}`;
 };
 
 const ChangeIndicator = ({ value }: ChangeIndicatorProps) => {
@@ -141,9 +87,9 @@ const ChangeIndicator = ({ value }: ChangeIndicatorProps) => {
 };
 
 const getMonthLabel = (value: string | number) => {
-  const date = new Date(value);
+  const date = parseISODate(String(value));
 
-  if (Number.isNaN(date.getTime())) return "";
+  if (!date) return "";
 
   return `${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
 };
@@ -152,9 +98,9 @@ const createMonthLabelIndexes = (data: ChartData[]) => {
   const firstIndexByMonth = new Map<string, number>();
 
   data.forEach((item, index) => {
-    const date = new Date(item.datum_primjene);
+    const date = parseISODate(item.datum_primjene);
 
-    if (Number.isNaN(date.getTime())) return;
+    if (!date) return;
 
     const key = `${date.getFullYear()}-${date.getMonth()}`;
 
@@ -169,9 +115,9 @@ const Chart: FC<ChartProps> = ({ chartData, currency, multiple = false }) => {
   const monthLabelIndexes = createMonthLabelIndexes(chartData);
 
   const getXAxisLabel = (value: string | number, index: number) => {
-    const date = new Date(value);
+    const date = parseISODate(String(value));
 
-    if (Number.isNaN(date.getTime())) return "";
+    if (!date) return "";
 
     const key = `${date.getFullYear()}-${date.getMonth()}`;
     const labelIndex = monthLabelIndexes.get(key);
@@ -232,7 +178,7 @@ const Chart: FC<ChartProps> = ({ chartData, currency, multiple = false }) => {
           />
 
           {currs.map((item) => {
-            const colors = CURRENCY_COLORS[item];
+            const { colors } = CURRENCIES[item];
 
             return (
               <Fragment key={item}>
@@ -291,9 +237,8 @@ const CustomTooltip = ({
   if (!active || !payload?.length) return null;
 
   const data = payload[0].payload;
-  const date = new Date(data.datum_primjene);
 
-  if (Number.isNaN(date.getTime())) return null;
+  if (!parseISODate(data.datum_primjene)) return null;
 
   return multiple ? (
     <MultipleToolTip data={data} currencies={currencies} />
@@ -308,9 +253,7 @@ const MultipleToolTip = ({
 }: TooltipDataProps & { currencies: Currency[] }) => {
   return (
     <div className="flex max-h-[70vh] max-w-[calc(100vw-50px)] flex-col gap-3 rounded border border-gray-300 bg-white p-3 shadow-md md:max-w-lg">
-      <p className="font-semibold">
-        {convertToDateString(new Date(data.datum_primjene), "DD.MM.YYYY")}
-      </p>
+      <p className="font-semibold">{formatISODate(data.datum_primjene)}</p>
 
       <div className="flex flex-wrap gap-5">
         {currencies.map((curr) => {
@@ -342,8 +285,7 @@ const SingleToolTip = ({ data }: TooltipDataProps) => {
   return (
     <div className="flex p-3 min-w-max flex-col gap-3 rounded border border-gray-300 bg-white shadow-md">
       <p className="font-semibold">
-        Datum:{" "}
-        {convertToDateString(new Date(data.datum_primjene), "DD.MM.YYYY")}
+        Datum: {formatISODate(data.datum_primjene)}
       </p>
 
       <div className="flex flex-col gap-1 text-sm">
