@@ -172,7 +172,10 @@ const ExchangeHistory: React.FC = React.memo(() => {
 
       const response = await getCurrencyHistory(dateFrom, dateTo);
 
-      if (!response?.length) {
+      // A newer request is in flight; let it update the state.
+      if (response === null) return;
+
+      if (!response.length) {
         setData([]);
         setChartData([]);
         return;

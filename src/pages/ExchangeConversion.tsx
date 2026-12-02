@@ -158,7 +158,7 @@ const ExchangeConversion: React.FC = React.memo(() => {
         convertToDateString(new Date(), "YYYY-MM-DD"),
       );
 
-      setData(result ?? []);
+      if (result) setData(result);
     };
 
     void loadData();

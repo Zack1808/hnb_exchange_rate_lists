@@ -1,63 +1,78 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 
-import { hnbApi } from "../services/api/hnbApi";
+import { hnbApi, type HnbRate } from "../services/api/hnbApi";
 
-type CurrencyData = Record<string, string>;
+type CurrencyData = HnbRate;
+
+type ListingResult = Promise<CurrencyData[] | null>;
 
 interface UseGetListingReturnProps {
   loading: boolean;
   error: string | null;
-  getCurrencyHistory: (
-    fromDate: string,
-    toDate: string,
-  ) => Promise<CurrencyData[]>;
-  getListing: (date: string) => Promise<CurrencyData[]>;
+  getCurrencyHistory: (fromDate: string, toDate: string) => ListingResult;
+  getListing: (date: string) => ListingResult;
 }
 
-type UseGetListingProps = () => UseGetListingReturnProps;
-
-type RequestFunction<T> = () => Promise<T>;
-
 const DEFAULT_ERROR_MESSAGE =
-  "Nešto je pošlo po zlu tokom dobavljanja podataka. Molimo pokušajte osvježiti stranicu ili pokušajte kasnije.";
+  "Nešto je pošlo po zlu tijekom dohvaćanja podataka. Molimo pokušajte ponovno ili kasnije.";
 
-const getErrorMessage = (error: unknown): string => {
-  return error instanceof Error ? error.message : DEFAULT_ERROR_MESSAGE;
-};
+const OFFLINE_ERROR_MESSAGE =
+  "Niste povezani s internetom. Provjerite vezu i pokušajte ponovno.";
 
-export const useGetListings: UseGetListingProps = () => {
+const getErrorMessage = (): string =>
+  typeof navigator !== "undefined" && !navigator.onLine
+    ? OFFLINE_ERROR_MESSAGE
+    : DEFAULT_ERROR_MESSAGE;
+
+export const useGetListings = (): UseGetListingReturnProps => {
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
+  const latestRequestId = useRef(0);
+
+  useEffect(() => {
+    const requestIds = latestRequestId;
+
+    return () => {
+      requestIds.current += 1;
+      setLoading(false);
+    };
+  }, []);
+
   const executeRequest = useCallback(
-    async (
-      request: RequestFunction<CurrencyData[]>,
-    ): Promise<CurrencyData[]> => {
+    async (request: () => Promise<CurrencyData[]>): ListingResult => {
+      const requestId = ++latestRequestId.current;
+      const isLatest = () => requestId === latestRequestId.current;
+
       setLoading(true);
       setError(null);
+
       try {
-        return await request();
-      } catch (error: unknown) {
-        setError(getErrorMessage(error));
+        const result = await request();
+
+        return isLatest() ? result : null;
+      } catch (requestError: unknown) {
+        if (!isLatest()) return null;
+
+        console.error(requestError);
+        setError(getErrorMessage());
+
         return [];
       } finally {
-        setLoading(false);
+        if (isLatest()) setLoading(false);
       }
     },
     [],
   );
 
   const getListing = useCallback(
-    async (date: string) => {
-      return executeRequest(() => hnbApi.getListData(date));
-    },
+    (date: string) => executeRequest(() => hnbApi.getListData(date)),
     [executeRequest],
   );
 
   const getCurrencyHistory = useCallback(
-    async (fromDate: string, toDate: string) => {
-      return executeRequest(() => hnbApi.getPeriodData(fromDate, toDate));
-    },
+    (fromDate: string, toDate: string) =>
+      executeRequest(() => hnbApi.getPeriodData(fromDate, toDate)),
     [executeRequest],
   );
 
