@@ -1,5 +1,5 @@
 import React, { useCallback, useState, useEffect, useMemo } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 
 import Container from "../components/layout/Container";
 
@@ -13,17 +13,23 @@ import {
 import DatePicker from "../components/common/DatePicker";
 import Button from "../components/common/Button";
 import Loader from "../components/common/Loader";
-import Table from "../components/common/Table";
+import Table, {
+  type LinkColumn,
+  type TableHeader,
+} from "../components/common/Table";
+import StatusMessage from "../components/common/StatusMessage";
 
 import { useGetListings } from "../hooks/useGetListing";
 
 import {
+  compareDate,
   convertToDateString,
   formatISODate,
   parseISODate,
+  toISODate,
 } from "../utils/dateUtils";
 
-import { USE_MOCK_DATA } from "../services/api/hnbApi";
+import { USE_MOCK_DATA, type HnbRate } from "../services/api/hnbApi";
 
 const NOTES = [
   NOTE_RATES_PER_EUR,
@@ -69,7 +75,7 @@ const HEADERS = [
     value: "sifra_valute",
     isNumber: true,
   },
-] as const;
+] as const satisfies readonly TableHeader[];
 
 const FILTERABLE_KEYS = [
   "drzava",
@@ -80,70 +86,138 @@ const FILTERABLE_KEYS = [
 
 const MIN_DATE = new Date(2023, 0, 1);
 
-const ExchangeRate: React.FC = React.memo(() => {
-  const [date, setDate] = useState<Date>(new Date());
-  const [data, setData] = useState<Record<string, string>[]>([]);
+/** Reads `?datum_primjene=` and falls back to today for missing/invalid values. */
+const getAppliedDate = (value: string | null, today: Date): Date => {
+  const date = parseISODate(value);
 
-  const navigate = useNavigate();
-  const location = useLocation();
+  if (
+    !date ||
+    compareDate("day", date, MIN_DATE, "less") ||
+    compareDate("day", date, today, "greater")
+  ) {
+    return today;
+  }
+
+  return date;
+};
+
+const ExchangeRate: React.FC = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Stable for the lifetime of the page so memoised children don't re-render.
+  const today = useMemo(() => new Date(), []);
+
+  // The URL is the single source of truth for the list being shown; the
+  // date picker only holds the (possibly not yet submitted) selection.
+  const appliedDateKey = toISODate(
+    getAppliedDate(searchParams.get("datum_primjene"), today),
+  );
+  const appliedDate = useMemo(
+    () => parseISODate(appliedDateKey) ?? today,
+    [appliedDateKey, today],
+  );
+
+  const [date, setDate] = useState<Date>(appliedDate);
+  const [syncedDateKey, setSyncedDateKey] = useState(appliedDateKey);
+  const [data, setData] = useState<HnbRate[]>([]);
+
+  // Keep the picker in sync when the URL changes (back/forward, nav links).
+  if (syncedDateKey !== appliedDateKey) {
+    setSyncedDateKey(appliedDateKey);
+    setDate(appliedDate);
+  }
 
   const { getListing, loading, error } = useGetListings();
 
-  const linkCols = useMemo(
+  const linkCols = useMemo<LinkColumn[]>(
     () => [
       {
         targetCol: "valuta",
         startLink: "/povijest?",
-        selectedDate: date,
+        selectedDate: appliedDate,
       },
     ],
-    [date],
+    [appliedDate],
   );
 
-  const fetchData = useCallback(
-    async (date: string): Promise<void> => {
-      const newData = await getListing(date);
+  const loadData = useCallback(async () => {
+    const newData = await getListing(appliedDateKey);
 
-      if (newData) setData(newData);
-    },
-    [getListing],
-  );
+    if (newData) setData(newData);
+  }, [getListing, appliedDateKey]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
 
   const handleSubmit = useCallback(
     (event: React.FormEvent<HTMLFormElement>) => {
       event.preventDefault();
 
-      const selectedDate = convertToDateString(date, "YYYY-MM-DD");
+      const selectedDate = toISODate(date);
 
-      navigate(`/tecaj?datum_primjene=${selectedDate}`);
+      // Only request a new list when the date actually changed; updating
+      // the URL triggers the fetch above.
+      if (selectedDate === appliedDateKey) return;
 
-      fetchData(selectedDate);
+      setSearchParams({ datum_primjene: selectedDate });
     },
-    [date, fetchData, navigate],
+    [date, appliedDateKey, setSearchParams],
   );
 
-  useEffect(() => {
-    const searchParams = new URLSearchParams(location.search);
+  const renderResults = () => {
+    if (loading) return <Loader label="Učitavanje tečajne liste…" />;
 
-    const datumPrimjene = searchParams.get("datum_primjene");
+    if (error)
+      return (
+        <StatusMessage variant="error" onRetry={loadData}>
+          {error}
+        </StatusMessage>
+      );
 
-    if (!datumPrimjene) return;
+    if (!data.length)
+      return (
+        <StatusMessage>
+          Za {convertToDateString(appliedDate, "DD.MM.YYYY")} nema objavljene
+          tečajne liste. Odaberite drugi datum.
+        </StatusMessage>
+      );
 
-    const parseDate = parseISODate(datumPrimjene);
+    return (
+      <>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-xl text-gray-800">
+          <dt className="font-bold">Broj tečajnice:</dt>
+          <dd>{data[0].broj_tecajnice}</dd>
+          <dt className="font-bold">Datum primjene:</dt>
+          <dd>{formatISODate(data[0].datum_primjene)}</dd>
+        </dl>
 
-    if (!parseDate) return;
+        {USE_MOCK_DATA && (
+          <small>
+            Ova tablica koristi testne podatke te će biti ažurirana za prikaz
+            stvarnih podataka
+          </small>
+        )}
 
-    fetchData(datumPrimjene);
-
-    setDate(parseDate);
-  }, [location.search, fetchData]);
+        <Table
+          headers={HEADERS}
+          data={data}
+          caption={`Tečajna lista HNB-a za ${formatISODate(data[0].datum_primjene)}`}
+          sortable
+          filterable
+          filterableKeys={FILTERABLE_KEYS}
+          linkCols={linkCols}
+        />
+      </>
+    );
+  };
 
   return (
     <>
       <Container spacing="medium">
-        <h2 className="text-3xl md:text-3xl text-gray-800">
-          Provjera trenutnog tečaja
-        </h2>
+        <h1 className="text-3xl md:text-4xl font-semibold text-gray-800">
+          Provjera tečajne liste
+        </h1>
 
         <p className="text-lg text-gray-800 max-w-5xl">
           Pogledajte trenutne tečajeve i isplanirajte svoje sljedeće valutno
@@ -153,7 +227,7 @@ const ExchangeRate: React.FC = React.memo(() => {
         </p>
       </Container>
       <Container hasBackground spacing="medium">
-        <strong className="text-xl text-red-600 max-w-5xl">Napomena</strong>
+        <h2 className="text-xl font-bold text-red-600">Napomena</h2>
 
         <List content={NOTES} listType="decimal" />
 
@@ -172,57 +246,26 @@ const ExchangeRate: React.FC = React.memo(() => {
               value={date}
               onChange={setDate}
               min={MIN_DATE}
-              max={new Date()}
+              max={today}
               id="datepicker"
             />
-            <Button variant="primary" className="max-w-none justify-center">
+            <Button
+              type="submit"
+              variant="primary"
+              className="max-w-none justify-center"
+            >
               Prikaži listu
             </Button>
           </div>
         </form>
       </Container>
-      <Container spacing="medium">
-        <h2 className="text-3xl md:text-3xl text-gray-800 mb-6">
-          Prikaz tečaja
-        </h2>
+      <Container spacing="medium" aria-busy={loading}>
+        <h2 className="text-3xl text-gray-800 mb-6">Prikaz tečaja</h2>
 
-        {loading && <Loader />}
-        {!loading && error && <p className="text-red-600 text-lg">{error}</p>}
-        {!loading && data.length > 0 && (
-          <>
-            <div className="flex flex-col gap-3">
-              <strong className="text-xl text-gray-800">
-                Broj tečajnice:{" "}
-                <span className="font-normal">{data[0].broj_tecajnice}</span>
-              </strong>
-              <strong className="text-xl text-gray-800">
-                Datum primjene:{" "}
-                <span className="font-normal">
-                  {formatISODate(data[0].datum_primjene)}
-                </span>
-              </strong>
-
-              {USE_MOCK_DATA && (
-                <small>
-                  Ova tablica koristi testne podatke te će biti ažurirana za
-                  prikaz stvarnih podataka
-                </small>
-              )}
-            </div>
-            <Table
-              headers={HEADERS}
-              data={data}
-              caption="Tečajna lista HNB-a"
-              sortable
-              filterable
-              filterableKeys={FILTERABLE_KEYS}
-              linkCols={linkCols}
-            />
-          </>
-        )}
+        {renderResults()}
       </Container>
     </>
   );
-});
+};
 
 export default ExchangeRate;
