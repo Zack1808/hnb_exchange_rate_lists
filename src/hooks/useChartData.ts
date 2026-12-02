@@ -82,7 +82,7 @@ export const useChartData = (): UseChartDataReturnProps => {
 
       chartData = addPercentageCalculation(chartData, "fixed");
 
-      chartData = sortData(chartData, "datum_primjene", "desc", false);
+      chartData = sortData(chartData, "datum_primjene", "asc", false);
 
       if (multi) return convertToMultiChartData(chartData);
 

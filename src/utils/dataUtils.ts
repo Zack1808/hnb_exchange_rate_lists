@@ -1,36 +1,45 @@
-export const sortData = (
-  data: Record<string, string>[],
+export type DataRow = Record<string, string>;
+
+export type SortDirection = "asc" | "desc";
+
+type PercentageFormat = "number" | "string";
+
+const collator = new Intl.Collator("hr", {
+  numeric: true,
+  sensitivity: "base",
+});
+
+export const parseRate = (value: string | undefined): number =>
+  Number((value ?? "").replace(",", "."));
+
+export const sortData = <T extends DataRow>(
+  data: T[],
   key: string,
-  direction: "asc" | "desc",
+  direction: SortDirection,
   isNumber: boolean,
-): Record<string, string>[] => {
+): T[] => {
+  const factor = direction === "asc" ? 1 : -1;
+
   return [...data].sort((a, b) => {
-    if (Object.hasOwn(a, key) && Object.hasOwn(b, key)) {
-      if (isNumber) {
-        if (Number(a[key].replace(",", ".")) > Number(b[key].replace(",", ".")))
-          return direction === "asc" ? -1 : 1;
-        if (Number(a[key].replace(",", ".")) < Number(b[key].replace(",", ".")))
-          return direction === "asc" ? 1 : -1;
-        return 0;
-      } else {
-        if (a[key] > b[key]) return direction === "asc" ? -1 : 1;
-        if (a[key] < b[key]) return direction === "asc" ? 1 : -1;
-        return 0;
-      }
-    }
-    return 0;
+    if (!Object.hasOwn(a, key) || !Object.hasOwn(b, key)) return 0;
+
+    const result = isNumber
+      ? parseRate(a[key]) - parseRate(b[key])
+      : collator.compare(a[key], b[key]);
+
+    return factor * result;
   });
 };
 
-export const getSpecificItemList = <T extends Record<string, string>>(
+export const getSpecificItemList = <T extends DataRow>(
   data: T[],
   filterBy: keyof T,
-  filterItem: string[],
+  filterItem: readonly string[],
 ) => {
   return data.filter((item) => filterItem.includes(item[filterBy]));
 };
 
-export const getUniqueList = <T extends Record<string, string>>(
+export const getUniqueList = <T extends DataRow>(
   data: T[],
   groupBy: (keyof T)[],
 ) => {
@@ -40,8 +49,9 @@ export const getUniqueList = <T extends Record<string, string>>(
     const year = item.datum_primjene.slice(0, 4);
 
     const key = [year, ...groupBy.map((k) => item[k])].join("|");
+    const existing = map.get(key);
 
-    if (!map.has(key) || item.datum_primjene < map.get(key)!.datum_primjene) {
+    if (!existing || item.datum_primjene < existing.datum_primjene) {
       map.set(key, item);
     }
   }
@@ -49,58 +59,60 @@ export const getUniqueList = <T extends Record<string, string>>(
   return [...map.values()];
 };
 
-export const addPercentageChange = (
-  data: Record<string, string>[],
-  dataType: "number" | "string" = "string",
-) => {
-  const prevRate: Record<string, number> = {};
+const formatPercentage = (value: number, format: PercentageFormat): string => {
+  const rounded = Math.abs(value) < 0.005 ? 0 : value;
+  const fixed = rounded.toFixed(2);
 
-  for (const item of data) {
-    const prev = prevRate[item.valuta];
-
-    if (prev !== undefined) {
-      const percentage = (
-        ((Number(item.kupovni_tecaj.replace(",", ".")) - prev) / prev) *
-        100
-      ).toPrecision(2);
-      if (dataType === "number") item.postotak_od_prosle_liste = percentage;
-      else item.postotak_od_prosle_liste = `${percentage.replace(".", ",")}`;
-    } else {
-      item.postotak_od_prosle_liste = dataType === "string" ? "0,0" : "0.0";
-    }
-
-    prevRate[item.valuta] = Number(item.kupovni_tecaj.replace(",", "."));
-  }
-
-  return data;
+  return format === "number" ? fixed : fixed.replace(".", ",");
 };
 
-export const addPercentageFixed = (
-  data: Record<string, string>[],
-  reference: Record<string, string>[],
-  dataType: "number" | "string" = "string",
-) => {
+const percentageChange = (current: number, reference: number): number =>
+  ((current - reference) / reference) * 100;
+
+export const addPercentageChange = <T extends DataRow>(
+  data: T[],
+  dataType: PercentageFormat = "string",
+): T[] => {
+  const prevRate: Record<string, number> = {};
+
+  return data.map((item) => {
+    const current = parseRate(item.kupovni_tecaj);
+    const prev = prevRate[item.valuta];
+
+    prevRate[item.valuta] = current;
+
+    return {
+      ...item,
+      postotak_od_prosle_liste: formatPercentage(
+        prev ? percentageChange(current, prev) : 0,
+        dataType,
+      ),
+    };
+  });
+};
+
+export const addPercentageFixed = <T extends DataRow>(
+  data: T[],
+  reference: DataRow[],
+  dataType: PercentageFormat = "string",
+): T[] => {
   const firstRateMap: Record<string, number> = {};
 
   for (const item of reference) {
-    firstRateMap[item.valuta] = Number(item.kupovni_tecaj.replace(",", "."));
+    firstRateMap[item.valuta] = parseRate(item.kupovni_tecaj);
   }
 
-  for (const item of data) {
+  return data.map((item) => {
     const firstRate = firstRateMap[item.valuta];
 
-    if (firstRate !== undefined) {
-      const percentage = (
-        ((Number(item.kupovni_tecaj.replace(",", ".")) - firstRate) /
-          firstRate) *
-        100
-      ).toPrecision(2);
-      if (dataType === "number") item.postotak_od_pocetka = percentage;
-      else item.postotak_od_pocetka = `${percentage.replace(".", ",")}`;
-    } else {
-      item.postotak_od_pocetka = dataType === "string" ? "0,0" : "0.0";
-    }
-  }
-
-  return data;
+    return {
+      ...item,
+      postotak_od_pocetka: formatPercentage(
+        firstRate
+          ? percentageChange(parseRate(item.kupovni_tecaj), firstRate)
+          : 0,
+        dataType,
+      ),
+    };
+  });
 };

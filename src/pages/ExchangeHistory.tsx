@@ -251,8 +251,8 @@ const ExchangeHistory: React.FC = React.memo(() => {
       newTableData = addPercentageChange(newTableData);
       newTableData = addPercentageFixed(newTableData, baseData);
 
-      newTableData = sortData(newTableData, "broj_tecajnice", "asc", true);
-      newTableData = sortData(newTableData, "datum_primjene", "asc", false);
+      newTableData = sortData(newTableData, "broj_tecajnice", "desc", true);
+      newTableData = sortData(newTableData, "datum_primjene", "desc", false);
 
       setChartData(newChartData as ChartData[]);
       setData(newTableData);

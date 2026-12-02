@@ -52,7 +52,7 @@ const Table: React.FC<TableProps> = ({
   const [inputValue, setInputValue] = useState<string>("");
   const [sortingConfig, setSortingConfig] = useState<SortinConfig>({
     headerIndex: null,
-    direction: "desc",
+    direction: "asc",
   });
 
   const linkColumnsMap = useMemo(
@@ -72,9 +72,7 @@ const Table: React.FC<TableProps> = ({
     setSortingConfig((prev) => ({
       headerIndex: index,
       direction:
-        prev.headerIndex === index && prev.direction === "desc"
-          ? "asc"
-          : "desc",
+        prev.headerIndex === index && prev.direction === "asc" ? "desc" : "asc",
     }));
   }, []);
 
