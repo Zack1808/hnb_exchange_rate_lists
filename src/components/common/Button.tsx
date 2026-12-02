@@ -16,13 +16,13 @@ type AnchorButtonProps = BaseButtonProps &
 type ButtonProps = RegularButtonProps | LinkButtonProps | AnchorButtonProps;
 
 const BASE_CLASSES =
-  "py-2 px-6 flex rounded-sm items-center gap-2 transition max-w-fit text-lg disabled:bg-gray-200 disabled:text-gray-400 disabled:border-gray-400 disabled:pointer-events-none";
+  "py-2 px-6 flex rounded-sm items-center gap-2 transition max-w-fit text-lg cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-red-600 disabled:bg-gray-200 disabled:text-gray-500 disabled:border-gray-400 disabled:cursor-not-allowed";
 
 const VARIANT_CLASSES = {
   primary:
-    "border border-red-600 bg-red-600 text-white hover:border-red-500 hover:bg-red-500",
+    "border border-red-600 bg-red-600 text-white hover:border-red-700 hover:bg-red-700",
   secondary:
-    "border border-red-600 text-red-600 hover:border-red-500 hover:text-red-500",
+    "border border-red-600 text-red-700 hover:border-red-700 hover:bg-red-50",
   none: "",
 } as const;
 
@@ -47,12 +47,22 @@ const Button: FC<ButtonProps> = ({
         {children}
       </Link>
     );
-  else if ("href" in rest)
+  else if ("href" in rest) {
+    const opensNewTab = rest.target === "_blank";
+
     return (
-      <a className={classNames} {...rest}>
+      <a
+        className={classNames}
+        rel={opensNewTab ? "noopener noreferrer" : undefined}
+        {...rest}
+      >
         {children}
+        {opensNewTab && (
+          <span className="sr-only"> (otvara se u novoj kartici)</span>
+        )}
       </a>
     );
+  }
 
   return (
     <button className={classNames} {...(rest as RegularButtonProps)}>
