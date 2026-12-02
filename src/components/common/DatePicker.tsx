@@ -473,6 +473,7 @@ const DatePicker: React.FC<DatePickerProps> = React.memo(
             className="w-full cursor-pointer text-center outline-none"
             onClick={toggleDatePicker}
             onKeyDown={(event) => handleKeyDown("day", event)}
+            role="combobox"
             aria-haspopup="dialog"
             aria-expanded={isOpen}
             aria-controls={dialogId}
