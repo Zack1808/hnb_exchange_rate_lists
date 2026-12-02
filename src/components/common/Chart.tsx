@@ -12,6 +12,7 @@ import {
 } from "recharts";
 
 import { type ChartData, type Currency } from "../../types/chart";
+import { CURRENCIES } from "../../constants/currencies";
 
 import { formatISODate, parseISODate } from "../../utils/dateUtils";
 
@@ -29,61 +30,6 @@ const MONTHS = [
   "Stu",
   "Pro",
 ] as const;
-
-export const CURRENCY_COLORS = {
-  AUD: {
-    primary: "#2563EB",
-    secondary: "#93C5FD",
-  },
-  BAM: {
-    primary: "#16A34A",
-    secondary: "#86EFAC",
-  },
-  CAD: {
-    primary: "#DC2626",
-    secondary: "#FCA5A5",
-  },
-  CHF: {
-    primary: "#9333EA",
-    secondary: "#D8B4FE",
-  },
-  CZK: {
-    primary: "#EA580C",
-    secondary: "#FDBA74",
-  },
-  DKK: {
-    primary: "#0891B2",
-    secondary: "#67E8F9",
-  },
-  GBP: {
-    primary: "#4F46E5",
-    secondary: "#A5B4FC",
-  },
-  HUF: {
-    primary: "#CA8A04",
-    secondary: "#FDE047",
-  },
-  JPY: {
-    primary: "#DB2777",
-    secondary: "#F9A8D4",
-  },
-  NOK: {
-    primary: "#0F766E",
-    secondary: "#5EEAD4",
-  },
-  PLN: {
-    primary: "#7C3AED",
-    secondary: "#C4B5FD",
-  },
-  SEK: {
-    primary: "#0284C7",
-    secondary: "#7DD3FC",
-  },
-  USD: {
-    primary: "#15803D",
-    secondary: "#86EFAC",
-  },
-};
 
 const BASE_Y_AXIS_LABEL = "Rast/pad tečaja";
 
@@ -232,7 +178,7 @@ const Chart: FC<ChartProps> = ({ chartData, currency, multiple = false }) => {
           />
 
           {currs.map((item) => {
-            const colors = CURRENCY_COLORS[item];
+            const { colors } = CURRENCIES[item];
 
             return (
               <Fragment key={item}>

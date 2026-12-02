@@ -32,6 +32,7 @@ import { useGetListings } from "../hooks/useGetListing";
 import { useChartData } from "../hooks/useChartData";
 
 import { BASE_DATA as baseData } from "../utils/baseData";
+import { CURRENCY_OPTIONS, isCurrencyCode } from "../constants/currencies";
 
 const NOTES = [
   `Svi tečajevi su iskazani za 1 EUR od uvođenja EUR <strong>(01.01.2023)</strong>.`,
@@ -39,61 +40,6 @@ const NOTES = [
   "Srednji tečajevi HNB-a nisu namijenjeni za korištenje u pravnim poslovima koji su nastali nakon uvođenja eura kao službene valute u Republici Hrvatskoj, niti bi se oni trebali koristiti, direktno ili indirektno (kao referentna vrijednost) za sklapanje bilo kojih novih pravnih poslova, već je njihovo korištenje ograničeno na pravne poslove u kojima je pozivanje na srednji tečaj HNB-a određeno prije datuma uvođenja eura, osim ako nekim propisom nije drugačije uređeno.",
   "HNB ne može biti odgovoran za korištenje podataka o srednjim tečajevima HNB-a u svrhe za koje to nije namijenjeno.",
   `Za prikaz povijesti tečaja potrebno je odabrati dva datuma koja moraju biti udaljena najmanje <strong>2 dana</strong>.`,
-] as const;
-
-const CURRENCIES = [
-  {
-    value: "AUD",
-    label: "Australski dolar",
-  },
-  {
-    value: "CAD",
-    label: "Kanadski dolar",
-  },
-  {
-    value: "CZK",
-    label: "Češka kruna",
-  },
-  {
-    value: "DKK",
-    label: "Danska kruna",
-  },
-  {
-    value: "HUF",
-    label: "Mađarska forinta",
-  },
-  {
-    value: "JPY",
-    label: "Japanski yen",
-  },
-  {
-    value: "NOK",
-    label: "Norveška kruna",
-  },
-  {
-    value: "SEK",
-    label: "Švedska kruna",
-  },
-  {
-    value: "CHF",
-    label: "Švicarski franak",
-  },
-  {
-    value: "GBP",
-    label: "Britanska funta",
-  },
-  {
-    value: "USD",
-    label: "Američki dolar",
-  },
-  {
-    value: "BAM",
-    label: "Bosanska marka",
-  },
-  {
-    value: "PLN",
-    label: "Poljski zlot",
-  },
 ] as const;
 
 const HEADERS = [
@@ -186,15 +132,15 @@ const createHistoryUrl = (
   return `/povijest?${params.toString()}`;
 };
 
-const parseCurrencies = (value: string | null) => {
+const parseCurrencies = (value: string | null): Currency[] => {
   if (!value) return [];
 
   try {
     const parsed = JSON.parse(decodeURIComponent(value));
 
-    return Array.isArray(parsed)
-      ? parsed.filter((item) => typeof item === "string")
-      : [];
+    // Ignore anything that is not a known currency code, so a hand-edited
+    // URL such as ?valuta=["XYZ"] cannot crash the chart.
+    return Array.isArray(parsed) ? parsed.filter(isCurrencyCode) : [];
   } catch {
     return [];
   }
@@ -404,7 +350,7 @@ const ExchangeHistory: React.FC = React.memo(() => {
 
     setFromDate(parsedFromDate);
     setToDate(parsedToDate);
-    setSelectedCurrency(currencies as Currency[]);
+    setSelectedCurrency(currencies);
     setDisplay(view);
 
     void fetchData(dateFrom, dateTo, currencies);
@@ -443,7 +389,7 @@ const ExchangeHistory: React.FC = React.memo(() => {
             </label>
 
             <Select
-              options={[...CURRENCIES]}
+              options={CURRENCY_OPTIONS}
               value={selectedCurrency}
               placeholder="Odaberi valutu..."
               onChange={handleCurrencyChange}

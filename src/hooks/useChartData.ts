@@ -9,6 +9,7 @@ import {
 import { type ChartData } from "../types/chart";
 
 import { BASE_DATA as baseData } from "../utils/baseData";
+import { isCurrencyCode } from "../constants/currencies";
 
 type DataRow = Record<string, string>;
 
@@ -23,7 +24,9 @@ interface UseChartDataReturnProps {
 
 export const useChartData = (): UseChartDataReturnProps => {
   const getCurrency = useCallback((data: DataRow[]) => {
-    const currencies = [...new Set(data.map((item) => item.valuta))];
+    const currencies = [
+      ...new Set(data.map((item) => item.valuta).filter(isCurrencyCode)),
+    ];
 
     if (!currencies.length) return "";
 

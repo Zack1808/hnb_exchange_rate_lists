@@ -16,6 +16,10 @@ import { useGetListings } from "../hooks/useGetListing";
 import { convertToDateString, formatISODate } from "../utils/dateUtils";
 
 import { MOCK_CONFIG } from "../services/mock/mockData";
+import {
+  CONVERSION_OPTIONS,
+  isConversionCurrency,
+} from "../constants/currencies";
 
 const NOTES = [
   'Srednji tečajevi za euro u odnosu na druge valute koji su objavljeni u tečajnoj listi HNB-a imaju za cilj pružiti informaciju o tečaju eura u odnosu na druge valute u specifičnom vremenskom razdoblju na datum objave tečajne liste i kao takvi se mogu koristiti isključivo u svrhe predviđene odredbom članka 17. stavka 2. Zakona o uvođenju eura kao službene valute u Republici Hrvatskoj <strong>("Narodne novine" broj 57/2022 i 88/2022).</strong>',
@@ -50,65 +54,6 @@ const HEADERS = [
     title: "Prodajni tečaj",
     value: "prodajni_tecaj",
     isNumber: true,
-  },
-] as const;
-
-const CURRENCIES = [
-  {
-    value: "EUR",
-    label: "Euro",
-  },
-  {
-    value: "AUD",
-    label: "Australski dolar",
-  },
-  {
-    value: "CAD",
-    label: "Kanadski dolar",
-  },
-  {
-    value: "CZK",
-    label: "Češka kruna",
-  },
-  {
-    value: "DKK",
-    label: "Danska kruna",
-  },
-  {
-    value: "HUF",
-    label: "Mađarska forinta",
-  },
-  {
-    value: "JPY",
-    label: "Japanski yen",
-  },
-  {
-    value: "NOK",
-    label: "Norveška kruna",
-  },
-  {
-    value: "SEK",
-    label: "Švedska kruna",
-  },
-  {
-    value: "CHF",
-    label: "Švicarski franak",
-  },
-  {
-    value: "GBP",
-    label: "Britanska funta",
-  },
-  {
-    value: "USD",
-    label: "Američki dolar",
-  },
-  {
-    value: "BAM",
-    label: "Bosanska marka",
-  },
-  {
-    value: "PLN",
-    label: "Poljski zlot",
   },
 ] as const;
 
@@ -198,8 +143,8 @@ const ExchangeConversion: React.FC = React.memo(() => {
     const currencyTo = search.get("valuta_u");
     const amount = search.get("iznos");
 
-    if (currencyFrom) setFromCurr(currencyFrom);
-    if (currencyTo) setToCurr(currencyTo);
+    if (isConversionCurrency(currencyFrom)) setFromCurr(currencyFrom);
+    if (isConversionCurrency(currencyTo)) setToCurr(currencyTo);
     if (amount) {
       const parsedAmount = Number(amount);
 
@@ -267,7 +212,7 @@ const ExchangeConversion: React.FC = React.memo(() => {
               </label>
               <Select
                 id="currencyFrom"
-                options={[...CURRENCIES]}
+                options={CONVERSION_OPTIONS}
                 value={fromCurr}
                 onChange={setFromCurr}
               />
@@ -297,7 +242,7 @@ const ExchangeConversion: React.FC = React.memo(() => {
               </label>
               <Select
                 id="currencyTo"
-                options={[...CURRENCIES]}
+                options={CONVERSION_OPTIONS}
                 value={toCurr}
                 onChange={setToCurr}
               />
