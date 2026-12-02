@@ -94,7 +94,7 @@ const ExchangeRate: React.FC = React.memo(() => {
     async (date: string): Promise<void> => {
       const newData = await getListing(date);
 
-      newData && setData(newData);
+      if (newData) setData(newData);
     },
     [getListing],
   );

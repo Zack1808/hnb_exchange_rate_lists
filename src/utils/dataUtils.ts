@@ -5,7 +5,7 @@ export const sortData = (
   isNumber: boolean,
 ): Record<string, string>[] => {
   return [...data].sort((a, b) => {
-    if (a.hasOwnProperty(key) && b.hasOwnProperty(key)) {
+    if (Object.hasOwn(a, key) && Object.hasOwn(b, key)) {
       if (isNumber) {
         if (Number(a[key].replace(",", ".")) > Number(b[key].replace(",", ".")))
           return direction === "asc" ? -1 : 1;
@@ -69,9 +69,7 @@ export const addPercentageChange = (
       if (dataType === "number") item.postotak_od_prosle_liste = percentage;
       else item.postotak_od_prosle_liste = `${percentage.replace(".", ",")}`;
     } else {
-      dataType === "string"
-        ? (item.postotak_od_prosle_liste = "0,0")
-        : (item.postotak_od_prosle_liste = "0.0");
+      item.postotak_od_prosle_liste = dataType === "string" ? "0,0" : "0.0";
     }
 
     prevRate[item.valuta] = Number(item.kupovni_tecaj.replace(",", "."));
@@ -102,10 +100,9 @@ export const addPercentageFixed = (
       ).toPrecision(2);
       if (dataType === "number") item.postotak_od_pocetka = percentage;
       else item.postotak_od_pocetka = `${percentage.replace(".", ",")}`;
-    } else
-      dataType === "string"
-        ? (item.postotak_od_pocetka = "0,0")
-        : (item.postotak_od_pocetka = "0.0");
+    } else {
+      item.postotak_od_pocetka = dataType === "string" ? "0,0" : "0.0";
+    }
   }
 
   return data;

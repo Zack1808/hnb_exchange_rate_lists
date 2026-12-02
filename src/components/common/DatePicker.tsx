@@ -152,16 +152,20 @@ const DatePicker: React.FC<DatePickerProps> = React.memo(
 
           case "ArrowUp":
             event.preventDefault();
-            event.currentTarget instanceof HTMLInputElement
-              ? updateDate(segment, 1)
-              : updateDate(segment, segment === "day" ? -7 : -3);
+            if (event.currentTarget instanceof HTMLInputElement) {
+              updateDate(segment, 1);
+            } else {
+              updateDate(segment, segment === "day" ? -7 : -3);
+            }
             break;
 
           case "ArrowDown":
             event.preventDefault();
-            event.currentTarget instanceof HTMLInputElement
-              ? updateDate(segment, -1)
-              : updateDate(segment, segment === "day" ? 7 : 3);
+            if (event.currentTarget instanceof HTMLInputElement) {
+              updateDate(segment, -1);
+            } else {
+              updateDate(segment, segment === "day" ? 7 : 3);
+            }
             break;
 
           case "ArrowLeft":
@@ -471,8 +475,9 @@ const DatePicker: React.FC<DatePickerProps> = React.memo(
                 : "invisible opacity-0 pointer-events-none"
             }`}
           onClick={(event) => {
-            !calendarRef.current?.contains(event.target as Node) &&
+            if (!calendarRef.current?.contains(event.target as Node)) {
               resetDatePickerState();
+            }
           }}
         >
           <div
