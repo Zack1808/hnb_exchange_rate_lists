@@ -17,7 +17,7 @@ import StatusMessage from "../components/common/StatusMessage";
 import { type ChartData, type Currency } from "../types/chart";
 
 import { useGetListings } from "../hooks/useGetListing";
-import { useChartData } from "../hooks/useChartData";
+import { pickRandomCurrency, toSingleChartData } from "../utils/chartData";
 
 import { addDays, toISODate } from "../utils/dateUtils";
 import {
@@ -27,7 +27,7 @@ import {
 } from "../utils/routes";
 
 import { USE_MOCK_DATA } from "../services/api/hnbApi";
-import { CURRENCIES, isCurrencyCode } from "../constants/currencies";
+import { CURRENCIES } from "../constants/currencies";
 
 const Chart = lazy(() => import("../components/common/Chart"));
 
@@ -43,7 +43,6 @@ const Home: React.FC = () => {
   const hasRequestedChart = useRef(false);
 
   const { getCurrencyHistory, loading, error } = useGetListings();
-  const { getCurrency, convertToChartData } = useChartData();
 
   const fetchData = useCallback(async () => {
     const toDate = new Date();
@@ -56,13 +55,13 @@ const Home: React.FC = () => {
 
     if (!historyList?.length) return;
 
-    const curr = getCurrency(historyList);
+    const curr = pickRandomCurrency(historyList);
 
-    if (!isCurrencyCode(curr)) return;
+    if (!curr) return;
 
     setCurrency(curr);
-    setChartData(convertToChartData(historyList, curr) as ChartData[]);
-  }, [getCurrencyHistory, getCurrency, convertToChartData]);
+    setChartData(toSingleChartData(historyList, curr));
+  }, [getCurrencyHistory]);
 
   const handleHeroButtonClick = useCallback(() => {
     const target = nextSectionRef.current;

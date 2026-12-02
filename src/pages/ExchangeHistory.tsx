@@ -26,7 +26,7 @@ import Table, { type TableHeader } from "../components/common/Table";
 import StatusMessage from "../components/common/StatusMessage";
 import Tabs from "../components/common/Tabs";
 
-import { type ChartData, type Currency } from "../types/chart";
+import { type Currency } from "../types/chart";
 import { type HnbRate } from "../services/api/hnbApi";
 
 import {
@@ -46,7 +46,7 @@ import {
 
 import { useGetListings } from "../hooks/useGetListing";
 import { createHistoryParams, type HistoryView } from "../utils/routes";
-import { useChartData } from "../hooks/useChartData";
+import { toMultiChartData } from "../utils/chartData";
 
 import { BASE_DATA as baseData } from "../utils/baseData";
 import { CURRENCY_OPTIONS, isCurrencyCode } from "../constants/currencies";
@@ -234,7 +234,6 @@ const ExchangeHistory: React.FC = () => {
     setToDate(query.toDate);
   }
 
-  const { convertToChartData } = useChartData();
   const { getCurrencyHistory, loading, error } = useGetListings();
 
   const hasQuery = query.currencies.length > 0;
@@ -265,9 +264,8 @@ const ExchangeHistory: React.FC = () => {
   const tableData = useMemo(() => buildTableData(filteredData), [filteredData]);
 
   const chartData = useMemo(
-    () =>
-      convertToChartData(filteredData, query.currencies, true) as ChartData[],
-    [convertToChartData, filteredData, query.currencies],
+    () => toMultiChartData(filteredData, query.currencies),
+    [filteredData, query.currencies],
   );
 
   const fromMax = useMemo(() => addDays(toDate, -MIN_RANGE_DAYS), [toDate]);
