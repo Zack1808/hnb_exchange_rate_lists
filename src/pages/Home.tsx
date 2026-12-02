@@ -14,7 +14,7 @@ import { useChartData } from "../hooks/useChartData";
 
 import { convertToDateString } from "../utils/dateUtils";
 
-import { MOCK_CONFIG } from "../services/mock/mockData";
+import { USE_MOCK_DATA } from "../services/api/hnbApi";
 
 const Home: React.FC = React.memo(() => {
   const [chartData, setChartData] = useState<ChartData[]>([]);
@@ -109,7 +109,7 @@ const Home: React.FC = React.memo(() => {
             currency && (
               <>
                 <Chart chartData={chartData} currency={currency} />
-                {MOCK_CONFIG.enableMockData && (
+                {USE_MOCK_DATA && (
                   <small>
                     Ovaj graf koristi testne podatke te će biti ažurirana za
                     prikaz stvarnih podataka

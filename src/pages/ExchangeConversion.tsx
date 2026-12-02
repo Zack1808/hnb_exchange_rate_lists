@@ -15,7 +15,7 @@ import { useGetListings } from "../hooks/useGetListing";
 
 import { convertToDateString, formatISODate } from "../utils/dateUtils";
 
-import { MOCK_CONFIG } from "../services/mock/mockData";
+import { USE_MOCK_DATA } from "../services/api/hnbApi";
 import {
   CONVERSION_OPTIONS,
   isConversionCurrency,
@@ -275,7 +275,7 @@ const ExchangeConversion: React.FC = React.memo(() => {
                 </span>
               </strong>
 
-              {MOCK_CONFIG.enableMockData && (
+              {USE_MOCK_DATA && (
                 <small>
                   Ova tablica koristi testne podatke te će biti ažurirana za
                   prikaz stvarnih podataka

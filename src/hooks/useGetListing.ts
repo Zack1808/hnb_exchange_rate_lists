@@ -2,12 +2,6 @@ import { useState, useCallback } from "react";
 
 import { hnbApi } from "../services/api/hnbApi";
 
-import {
-  mockExchangeRateList,
-  mockExchangeRateHistoryList,
-  MOCK_CONFIG,
-} from "../services/mock/mockData";
-
 type CurrencyData = Record<string, string>;
 
 interface UseGetListingReturnProps {
@@ -55,32 +49,16 @@ export const useGetListings: UseGetListingProps = () => {
 
   const getListing = useCallback(
     async (date: string) => {
-      return executeRequest(async () => {
-        if (MOCK_CONFIG.enableMockData) {
-          await new Promise<void>((resolve) => {
-            setTimeout(resolve, MOCK_CONFIG.apiDelay);
-          });
-          return mockExchangeRateList;
-        }
-        return hnbApi.getListData(date);
-      });
+      return executeRequest(() => hnbApi.getListData(date));
     },
     [executeRequest],
   );
 
   const getCurrencyHistory = useCallback(
     async (fromDate: string, toDate: string) => {
-      return executeRequest(async () => {
-        if (MOCK_CONFIG.enableMockData) {
-          await new Promise<void>((resolve) => {
-            setTimeout(resolve, MOCK_CONFIG.apiDelay);
-          });
-          return mockExchangeRateHistoryList;
-        }
-        return hnbApi.getPeriodData(fromDate, toDate);
-      });
+      return executeRequest(() => hnbApi.getPeriodData(fromDate, toDate));
     },
-    [],
+    [executeRequest],
   );
 
   return { loading, error, getCurrencyHistory, getListing };

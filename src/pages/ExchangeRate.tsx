@@ -17,7 +17,7 @@ import {
   parseISODate,
 } from "../utils/dateUtils";
 
-import { MOCK_CONFIG } from "../services/mock/mockData";
+import { USE_MOCK_DATA } from "../services/api/hnbApi";
 
 const NOTES = [
   `Svi tečajevi su iskazani za 1 EUR od uvođenja EUR <strong>(01.01.2023)</strong>.`,
@@ -200,7 +200,7 @@ const ExchangeRate: React.FC = React.memo(() => {
                 </span>
               </strong>
 
-              {MOCK_CONFIG.enableMockData && (
+              {USE_MOCK_DATA && (
                 <small>
                   Ova tablica koristi testne podatke te će biti ažurirana za
                   prikaz stvarnih podataka
