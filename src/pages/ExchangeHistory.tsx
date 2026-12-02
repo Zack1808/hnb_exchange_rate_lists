@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import * as XLSX from "xlsx";
 
 import Container from "../components/layout/Container";
 
@@ -248,8 +247,11 @@ const ExchangeHistory: React.FC = React.memo(() => {
     );
   }, []);
 
-  const handleExport = useCallback(() => {
+  const handleExport = useCallback(async () => {
     if (!data.length) return;
+
+    // SheetJS is ~400 kB, so only download it when someone exports.
+    const XLSX = await import("xlsx");
 
     const exportHeaders = HEADERS.map((header) => header.title);
 

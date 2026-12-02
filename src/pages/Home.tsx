@@ -1,10 +1,16 @@
-import React, { useCallback, useEffect, useState, useRef } from "react";
+import React, {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useState,
+  useRef,
+} from "react";
 
 import Hero from "../components/layout/Hero";
 import Container from "../components/layout/Container";
 
 import Button from "../components/common/Button";
-import Chart from "../components/common/Chart";
 import Loader from "../components/common/Loader";
 
 import { type ChartData, type Currency } from "../types/chart";
@@ -15,6 +21,10 @@ import { useChartData } from "../hooks/useChartData";
 import { convertToDateString } from "../utils/dateUtils";
 
 import { USE_MOCK_DATA } from "../services/api/hnbApi";
+
+// Recharts is large and the chart is only shown on wide (xl) screens, so it
+// is loaded on demand instead of being part of the landing page bundle.
+const Chart = lazy(() => import("../components/common/Chart"));
 
 const Home: React.FC = React.memo(() => {
   const [chartData, setChartData] = useState<ChartData[]>([]);
@@ -108,7 +118,9 @@ const Home: React.FC = React.memo(() => {
           ) : (
             currency && (
               <>
-                <Chart chartData={chartData} currency={currency} />
+                <Suspense fallback={<Loader />}>
+                  <Chart chartData={chartData} currency={currency} />
+                </Suspense>
                 {USE_MOCK_DATA && (
                   <small>
                     Ovaj graf koristi testne podatke te će biti ažurirana za
