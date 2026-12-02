@@ -1,6 +1,7 @@
 import React, {
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -84,6 +85,13 @@ const DatePicker: React.FC<DatePickerProps> = React.memo(
     id,
     format = "DD.MM.YYYY",
   }) => {
+    const uid = useId();
+    const dialogId = `${uid}-calendar`;
+    const titleId = `${uid}-calendar-title`;
+    const formatHintId = `${uid}-format`;
+    const monthsId = `${uid}-months`;
+    const yearsId = `${uid}-years`;
+
     const [isOpen, setIsOpen] = useState(false);
     const [viewMode, setViewMode] = useState<ViewMode>(null);
 
@@ -95,11 +103,11 @@ const DatePicker: React.FC<DatePickerProps> = React.memo(
     const selectedMonthRef = useRef<HTMLButtonElement>(null);
     const selectedYearRef = useRef<HTMLButtonElement>(null);
 
-    const isPreviousDayDisabled =
+    const isNextDayDisabled =
       disabled ||
       Boolean(max && compareDate("day", value, max, "greaterOrEqual"));
 
-    const isNextDayDisabled =
+    const isPreviousDayDisabled =
       disabled || Boolean(min && compareDate("day", value, min, "lessOrEqual"));
 
     const resetDatePickerState = useCallback(() => {
@@ -188,17 +196,16 @@ const DatePicker: React.FC<DatePickerProps> = React.memo(
             break;
 
           case "Escape":
-            event.preventDefault();
+            if (!isOpen) break;
 
-            if (!(event.currentTarget instanceof HTMLInputElement)) {
-              inputRef.current?.focus();
-              resetDatePickerState();
-            }
+            event.preventDefault();
+            inputRef.current?.focus();
+            resetDatePickerState();
 
             break;
         }
       },
-      [updateDate, resetDatePickerState],
+      [isOpen, updateDate, resetDatePickerState],
     );
 
     const toggleDatePicker = useCallback(() => {
@@ -309,7 +316,7 @@ const DatePicker: React.FC<DatePickerProps> = React.memo(
 
     const today = useMemo(() => new Date(), []);
 
-    const dayButtons = calendarDays.map(
+    const dayCells = calendarDays.map(
       (item: CalendarDaysArrayFormat, index: number) => {
         const date = item.dateValue as Date;
         const isSelected = isSameDay(date, value);
@@ -431,8 +438,20 @@ const DatePicker: React.FC<DatePickerProps> = React.memo(
     });
 
     return (
-      <div ref={datePickerRef} className="relative flex-1 w-full">
-        <div className="flex rounded-sm border border-gray-300 bg-white focus-within:ring-1 ring-red-300">
+      <div
+        ref={datePickerRef}
+        className="relative flex-1 w-full"
+        onBlur={(event) => {
+          // Close the calendar when keyboard focus moves outside of it.
+          if (
+            event.relatedTarget &&
+            !event.currentTarget.contains(event.relatedTarget)
+          ) {
+            resetDatePickerState();
+          }
+        }}
+      >
+        <div className="flex rounded-sm border border-gray-400 bg-white focus-within:ring-2 ring-red-600">
           <Button
             type="button"
             className="text-red-600 py-3 hover:bg-gray-100"
@@ -441,7 +460,7 @@ const DatePicker: React.FC<DatePickerProps> = React.memo(
               updateDate("day", -1);
             }}
             aria-label="Odaberi prethodni dan"
-            disabled={isNextDayDisabled}
+            disabled={isPreviousDayDisabled}
           >
             <FaChevronLeft aria-hidden="true" />
           </Button>
@@ -455,11 +474,10 @@ const DatePicker: React.FC<DatePickerProps> = React.memo(
             className="w-full cursor-pointer text-center outline-none"
             onClick={toggleDatePicker}
             onKeyDown={(event) => handleKeyDown("day", event)}
-            aria-label="Odabrani datum"
             aria-haspopup="dialog"
             aria-expanded={isOpen}
-            aria-controls="calendar-dialog"
-            aria-describedby="date-format-instruction"
+            aria-controls={dialogId}
+            aria-describedby={formatHintId}
           />
 
           <Button
@@ -470,19 +488,20 @@ const DatePicker: React.FC<DatePickerProps> = React.memo(
               updateDate("day", 1);
             }}
             aria-label="Odaberi sljedeći dan"
-            disabled={isPreviousDayDisabled}
+            disabled={isNextDayDisabled}
           >
             <FaChevronRight aria-hidden="true" />
           </Button>
         </div>
 
-        <div id="date-format-instruction" className="sr-only">
-          Format datuma: DD. MM. YYYY
+        <div id={formatHintId} className="sr-only">
+          Format datuma: DD.MM.YYYY. Strelicama lijevo i desno mijenjate dan, a
+          tipkom Enter otvarate kalendar.
         </div>
 
         <div
           className={`md:absolute md:top-full md:bottom-auto left-0 right-0 md:mt-0.5 md:max-w-sm md:mx-auto
-            fixed top-0 bottom-0 z-50 flex items-center justify-center sm:
+            fixed top-0 bottom-0 z-50 flex items-center justify-center
             bg-black/40 md:bg-transparent md:px-0 px-3
             ${
               isOpen
@@ -496,16 +515,15 @@ const DatePicker: React.FC<DatePickerProps> = React.memo(
           }}
         >
           <div
-            id="calendar-dialog"
+            id={dialogId}
             ref={calendarRef}
             role="dialog"
-            aria-modal="true"
-            aria-labelledby="calendar-title"
+            aria-labelledby={titleId}
             hidden={!isOpen}
             className="flex w-full max-w-sm flex-col rounded-sm
               border border-gray-300 bg-white p-2 shadow-lg"
           >
-            <h2 id="calendar-title" className="sr-only">
+            <h2 id={titleId} className="sr-only">
               Odabir datuma
             </h2>
 
@@ -516,7 +534,7 @@ const DatePicker: React.FC<DatePickerProps> = React.memo(
                   text-red-600 hover:bg-gray-100 max-w-none"
                 onClick={() => toggleViewMode("month")}
                 aria-expanded={viewMode === "month"}
-                aria-controls="calendar-months"
+                aria-controls={monthsId}
               >
                 {MONTHS[value.getMonth()]}
                 {viewMode === "month" ? (
@@ -532,7 +550,7 @@ const DatePicker: React.FC<DatePickerProps> = React.memo(
                   text-red-600 hover:bg-gray-100 max-w-none"
                 onClick={() => toggleViewMode("year")}
                 aria-expanded={viewMode === "year"}
-                aria-controls="calendar-years"
+                aria-controls={yearsId}
               >
                 {value.getFullYear()}
                 {viewMode === "year" ? (
@@ -565,16 +583,18 @@ const DatePicker: React.FC<DatePickerProps> = React.memo(
                   ))}
                 </div>
 
-                <div className="grid grid-cols-7 overflow-hidden rounded-sm p-0.5">
-                  {dayButtons}
+                <div className="overflow-hidden rounded-sm p-0.5">
+                  {Array.from({ length: dayCells.length / 7 }, (_, week) => (
+                    <div key={week} role="row" className="grid grid-cols-7">
+                      {dayCells.slice(week * 7, week * 7 + 7)}
+                    </div>
+                  ))}
                 </div>
               </div>
 
               {viewMode && (
                 <div
-                  id={
-                    viewMode === "month" ? "calendar-months" : "calendar-years"
-                  }
+                  id={viewMode === "month" ? monthsId : yearsId}
                   className="absolute inset-0 grid grid-cols-3
                     items-center overflow-auto bg-white"
                 >
