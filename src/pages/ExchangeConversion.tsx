@@ -1,4 +1,11 @@
-import React, { useState, useEffect, useCallback, useId, useMemo } from "react";
+import React, {
+  useState,
+  useEffect,
+  useCallback,
+  useId,
+  useMemo,
+  useRef,
+} from "react";
 import { FaExchangeAlt } from "react-icons/fa";
 import { useSearchParams } from "react-router-dom";
 
@@ -74,6 +81,8 @@ const DEFAULT_FROM = BASE_CURRENCY;
 const DEFAULT_TO = "AUD";
 const DEFAULT_AMOUNT = "1";
 
+const AMOUNT_URL_DELAY_MS = 300;
+
 const AMOUNT_PATTERN = /^\d*[.,]?\d*$/;
 
 const parseAmount = (value: string): number =>
@@ -127,10 +136,13 @@ const ExchangeConversion: React.FC = () => {
   const fromCurr = isConversionCurrency(fromParam) ? fromParam : DEFAULT_FROM;
   const toCurr = isConversionCurrency(toParam) ? toParam : DEFAULT_TO;
   const amountParam = searchParams.get("iznos");
-  const fromValue =
+  const amountFromUrl =
     amountParam !== null && AMOUNT_PATTERN.test(amountParam)
       ? amountParam
       : DEFAULT_AMOUNT;
+
+  const [fromValue, setFromValue] = useState(amountFromUrl);
+  const lastWrittenAmount = useRef(amountFromUrl);
 
   const [data, setData] = useState<HnbRate[]>([]);
 
@@ -167,10 +179,28 @@ const ExchangeConversion: React.FC = () => {
     (event: React.ChangeEvent<HTMLInputElement>) => {
       const value = event.target.value.replace(/\s/g, "");
 
-      if (AMOUNT_PATTERN.test(value)) updateParams({ iznos: value });
+      if (AMOUNT_PATTERN.test(value)) setFromValue(value);
     },
-    [updateParams],
+    [],
   );
+
+  useEffect(() => {
+    if (amountFromUrl !== lastWrittenAmount.current) {
+      lastWrittenAmount.current = amountFromUrl;
+      setFromValue(amountFromUrl);
+    }
+  }, [amountFromUrl]);
+
+  useEffect(() => {
+    if (fromValue === lastWrittenAmount.current) return;
+
+    const timer = window.setTimeout(() => {
+      lastWrittenAmount.current = fromValue;
+      updateParams({ iznos: fromValue });
+    }, AMOUNT_URL_DELAY_MS);
+
+    return () => window.clearTimeout(timer);
+  }, [fromValue, updateParams]);
 
   const loadData = useCallback(async () => {
     const result = await getListing(toISODate(new Date()));
