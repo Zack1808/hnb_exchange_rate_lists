@@ -442,7 +442,6 @@ const DatePicker: React.FC<DatePickerProps> = React.memo(
         ref={datePickerRef}
         className="relative flex-1 w-full"
         onBlur={(event) => {
-          // Close the calendar when keyboard focus moves outside of it.
           if (
             event.relatedTarget &&
             !event.currentTarget.contains(event.relatedTarget)

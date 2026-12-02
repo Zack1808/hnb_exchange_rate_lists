@@ -19,6 +19,11 @@ import { useGetListings } from "../hooks/useGetListing";
 import { useChartData } from "../hooks/useChartData";
 
 import { convertToDateString } from "../utils/dateUtils";
+import {
+  buildConversionUrl,
+  buildDefaultHistoryUrl,
+  buildRatesUrl,
+} from "../utils/routes";
 
 import { USE_MOCK_DATA } from "../services/api/hnbApi";
 
@@ -142,11 +147,7 @@ const Home: React.FC = React.memo(() => {
           unesite iznos i odmah saznajte njegovu vrijednost u odabranoj valuti.
         </p>
 
-        <Button
-          to={`/konverzija_tecaja?valuta_iz=EUR&iznos=1&valuta_u=AUD`}
-          variant="primary"
-          className="mt-5"
-        >
+        <Button to={buildConversionUrl()} variant="primary" className="mt-5">
           Konvertiraj valutu
         </Button>
       </Container>
@@ -161,14 +162,7 @@ const Home: React.FC = React.memo(() => {
           financijske odluke s pouzdanjem.
         </p>
 
-        <Button
-          to={`/tecaj?datum_primjene=${convertToDateString(
-            new Date(),
-            "YYYY-MM-DD",
-          )}`}
-          variant="primary"
-          className="mt-5"
-        >
+        <Button to={buildRatesUrl()} variant="primary" className="mt-5">
           Provjerite današnji tečaj
         </Button>
       </Container>
@@ -184,13 +178,7 @@ const Home: React.FC = React.memo(() => {
         </p>
 
         <Button
-          to={`/povijest?valuta=${encodeURIComponent(JSON.stringify(["AUD"]))}&datum_primjene_od=${convertToDateString(
-            new Date(new Date().setDate(new Date().getDate() - 2)),
-            "YYYY-MM-DD",
-          )}&datum_primjene_do=${convertToDateString(
-            new Date(),
-            "YYYY-MM-DD",
-          )}&prikaz=table`}
+          to={buildDefaultHistoryUrl()}
           variant="primary"
           className="mt-5"
         >

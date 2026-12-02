@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import { FaCaretDown, FaCaretUp } from "react-icons/fa";
 import { ImArrowDown, ImArrowUp } from "react-icons/im";
 
-import { addDays, toISODate } from "../../utils/dateUtils";
 import { parseRate, sortData, type SortDirection } from "../../utils/dataUtils";
 
 export interface TableHeader {
@@ -14,8 +13,8 @@ export interface TableHeader {
 
 export interface LinkColumn {
   targetCol: string;
-  startLink: string;
-  selectedDate: Date;
+  getHref: (row: Record<string, string>) => string;
+  srSuffix?: string;
 }
 
 type Row = Record<string, string>;
@@ -23,7 +22,6 @@ type Row = Record<string, string>;
 interface TableProps {
   headers: readonly TableHeader[];
   data: Row[];
-  /** Accessible name of the table; visually hidden unless `showCaption`. */
   caption: string;
   showCaption?: boolean;
   sortable?: boolean;
@@ -31,7 +29,6 @@ interface TableProps {
   filterable?: boolean;
   filterableKeys?: readonly string[];
   linkCols?: readonly LinkColumn[];
-  /** Columns whose values identify a row (used as a stable React key). */
   rowKeys?: readonly string[];
 }
 
@@ -52,8 +49,6 @@ const SORT_DIRECTION_LABEL: Record<SortDirection, string> = {
 
 const DEFAULT_ROW_KEYS = ["valuta", "datum_primjene"] as const;
 
-const HISTORY_LINK_DAYS = 10;
-
 const Percentage: React.FC<{ value: string }> = ({ value }) => {
   const numericValue = parseRate(value);
 
@@ -66,24 +61,10 @@ const Percentage: React.FC<{ value: string }> = ({ value }) => {
     >
       {isPositive && <ImArrowUp aria-hidden="true" />}
       {isNegative && <ImArrowDown aria-hidden="true" />}
-      {/* The sign keeps the direction readable without relying on colour. */}
       {isPositive ? "+" : ""}
       {value}%
     </span>
   );
-};
-
-const getHistoryUrl = (row: Row, link: LinkColumn) => {
-  const params = new URLSearchParams({
-    valuta: JSON.stringify([row[link.targetCol]]),
-    datum_primjene_od: toISODate(
-      addDays(link.selectedDate, -HISTORY_LINK_DAYS),
-    ),
-    datum_primjene_do: toISODate(link.selectedDate),
-    prikaz: "table",
-  });
-
-  return `${link.startLink}${params.toString()}`;
 };
 
 const Table: React.FC<TableProps> = ({
@@ -119,7 +100,6 @@ const Table: React.FC<TableProps> = ({
   const handleSort = (header: TableHeader) => {
     setSortingConfig((prev) => ({
       key: header.value,
-      // The first click sorts ascending; repeated clicks toggle.
       direction:
         prev.key === header.value && prev.direction === "asc" ? "desc" : "asc",
     }));
@@ -165,7 +145,6 @@ const Table: React.FC<TableProps> = ({
     filterableKeys,
   ]);
 
-  // One polite announcement for sorting/filtering instead of a live table.
   const statusMessage = [
     sortedHeader
       ? `Sortirano po stupcu ${sortedHeader.title}, ${SORT_DIRECTION_LABEL[sortingConfig.direction]}.`
@@ -197,11 +176,11 @@ const Table: React.FC<TableProps> = ({
 
     return (
       <Link
-        to={getHistoryUrl(row, link)}
+        to={link.getHref(row)}
         className="flex items-center justify-center px-4 py-2 font-semibold text-red-700 underline underline-offset-4 outline-none hover:text-red-500 focus-visible:inset-ring-2 focus-visible:inset-ring-red-600 md:py-4"
       >
         {content}
-        <span className="sr-only"> – povijest tečaja</span>
+        {link.srSuffix && <span className="sr-only">{link.srSuffix}</span>}
       </Link>
     );
   };

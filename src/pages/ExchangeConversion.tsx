@@ -74,10 +74,8 @@ const DEFAULT_FROM = BASE_CURRENCY;
 const DEFAULT_TO = "AUD";
 const DEFAULT_AMOUNT = "1";
 
-/** Digits with an optional decimal comma or point, e.g. "1.250,5" is not allowed but "1250,5" is. */
 const AMOUNT_PATTERN = /^\d*[.,]?\d*$/;
 
-/** Accepts both "1,5" (Croatian) and "1.5". Returns NaN for empty input. */
 const parseAmount = (value: string): number =>
   value.trim() === "" ? Number.NaN : Number(value.replace(",", "."));
 
@@ -90,7 +88,6 @@ const rateFormatter = new Intl.NumberFormat("hr-HR", {
   maximumFractionDigits: 6,
 });
 
-/** How many units of `currency` one euro buys (EUR itself is 1). */
 const getRatePerEuro = (currency: string, rates: HnbRate[]): number => {
   if (currency === BASE_CURRENCY) return 1;
 
@@ -125,8 +122,6 @@ const ExchangeConversion: React.FC = () => {
   const fromLegendId = `${id}-from`;
   const toLegendId = `${id}-to`;
 
-  // Everything lives in the URL, so a conversion can be shared or bookmarked
-  // and the navigation links always win over stale component state.
   const fromParam = searchParams.get("valuta_iz");
   const toParam = searchParams.get("valuta_u");
   const fromCurr = isConversionCurrency(fromParam) ? fromParam : DEFAULT_FROM;
@@ -172,8 +167,6 @@ const ExchangeConversion: React.FC = () => {
     (event: React.ChangeEvent<HTMLInputElement>) => {
       const value = event.target.value.replace(/\s/g, "");
 
-      // Ignore characters that can't be part of an amount, but allow
-      // in-between states such as "0," while the user is typing.
       if (AMOUNT_PATTERN.test(value)) updateParams({ iznos: value });
     },
     [updateParams],

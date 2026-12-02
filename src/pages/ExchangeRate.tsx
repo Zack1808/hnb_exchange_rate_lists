@@ -21,7 +21,9 @@ import StatusMessage from "../components/common/StatusMessage";
 
 import { useGetListings } from "../hooks/useGetListing";
 
+import { buildHistoryUrl } from "../utils/routes";
 import {
+  addDays,
   compareDate,
   convertToDateString,
   formatISODate,
@@ -86,7 +88,8 @@ const FILTERABLE_KEYS = [
 
 const MIN_DATE = new Date(2023, 0, 1);
 
-/** Reads `?datum_primjene=` and falls back to today for missing/invalid values. */
+const HISTORY_LINK_DAYS = 10;
+
 const getAppliedDate = (value: string | null, today: Date): Date => {
   const date = parseISODate(value);
 
@@ -104,11 +107,8 @@ const getAppliedDate = (value: string | null, today: Date): Date => {
 const ExchangeRate: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // Stable for the lifetime of the page so memoised children don't re-render.
   const today = useMemo(() => new Date(), []);
 
-  // The URL is the single source of truth for the list being shown; the
-  // date picker only holds the (possibly not yet submitted) selection.
   const appliedDateKey = toISODate(
     getAppliedDate(searchParams.get("datum_primjene"), today),
   );
@@ -121,7 +121,6 @@ const ExchangeRate: React.FC = () => {
   const [syncedDateKey, setSyncedDateKey] = useState(appliedDateKey);
   const [data, setData] = useState<HnbRate[]>([]);
 
-  // Keep the picker in sync when the URL changes (back/forward, nav links).
   if (syncedDateKey !== appliedDateKey) {
     setSyncedDateKey(appliedDateKey);
     setDate(appliedDate);
@@ -133,8 +132,13 @@ const ExchangeRate: React.FC = () => {
     () => [
       {
         targetCol: "valuta",
-        startLink: "/povijest?",
-        selectedDate: appliedDate,
+        getHref: (row) =>
+          buildHistoryUrl({
+            currencies: [row.valuta],
+            fromDate: addDays(appliedDate, -HISTORY_LINK_DAYS),
+            toDate: appliedDate,
+          }),
+        srSuffix: " – povijest tečaja",
       },
     ],
     [appliedDate],
@@ -156,8 +160,6 @@ const ExchangeRate: React.FC = () => {
 
       const selectedDate = toISODate(date);
 
-      // Only request a new list when the date actually changed; updating
-      // the URL triggers the fetch above.
       if (selectedDate === appliedDateKey) return;
 
       setSearchParams({ datum_primjene: selectedDate });

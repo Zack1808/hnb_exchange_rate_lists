@@ -176,7 +176,6 @@ const Select: React.FC<SelectProps> = ({
           }
           break;
         case "Backspace":
-          // Quick way to remove the last chip in a multi-select.
           if (multiple && !isOpen && selectedValues.length) {
             event.preventDefault();
             onChange?.(selectedValues[selectedValues.length - 1]);
@@ -192,7 +191,6 @@ const Select: React.FC<SelectProps> = ({
           }
           break;
         default:
-          // Type-ahead: jump to the first option starting with the letter.
           if (event.key.length === 1 && /\S/.test(event.key)) {
             const letter = event.key.toLocaleLowerCase("hr");
             const matchIndex = options.findIndex((option) =>

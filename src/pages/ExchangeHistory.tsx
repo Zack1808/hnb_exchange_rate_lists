@@ -45,6 +45,7 @@ import {
 } from "../utils/dataUtils";
 
 import { useGetListings } from "../hooks/useGetListing";
+import { createHistoryParams, type HistoryView } from "../utils/routes";
 import { useChartData } from "../hooks/useChartData";
 
 import { BASE_DATA as baseData } from "../utils/baseData";
@@ -113,14 +114,12 @@ const SORTABLE_KEYS = ["drzava", "valuta", "broj_tecajnice"] as const;
 
 const ROW_KEYS = ["valuta", "datum_primjene", "broj_tecajnice"] as const;
 
-type ViewMode = "table" | "chart";
+type ViewMode = HistoryView;
 
-// Recharts is only needed once the chart tab is opened.
 const Chart = lazy(() => import("../components/common/Chart"));
 
 const MIN_DATE = new Date(2023, 0, 1);
 
-/** Both dates must be at least this many days apart. */
 const MIN_RANGE_DAYS = 2;
 
 const DEFAULT_RANGE_DAYS = 2;
@@ -138,13 +137,10 @@ const getViewMode = (value: string | null): ViewMode =>
 const parseCurrencies = (value: string | null): Currency[] => {
   if (!value) return [];
 
-  // Older links encoded the JSON twice, so fall back to decoding once more.
   for (const candidate of [value, safeDecode(value)]) {
     try {
       const parsed: unknown = JSON.parse(candidate);
 
-      // Ignore anything that is not a known currency code, so a hand-edited
-      // URL such as ?valuta=["XYZ"] cannot crash the chart.
       if (Array.isArray(parsed)) return parsed.filter(isCurrencyCode);
     } catch {
       // Try the next candidate.
@@ -168,7 +164,6 @@ const isBefore = (first: Date, second: Date) =>
 const isAfter = (first: Date, second: Date) =>
   compareDate("day", first, second, "greater");
 
-/** Reads the query string and normalises it into a valid range. */
 const parseHistoryQuery = (
   searchParams: URLSearchParams,
   today: Date,
@@ -193,28 +188,12 @@ const parseHistoryQuery = (
   };
 };
 
-const createHistoryParams = ({
-  currencies,
-  fromDate,
-  toDate,
-  view,
-}: HistoryQuery) =>
-  new URLSearchParams({
-    // URLSearchParams already encodes values; encoding twice made the URLs
-    // unreadable (%255B%2522AUD…).
-    valuta: JSON.stringify(currencies),
-    datum_primjene_od: toISODate(fromDate),
-    datum_primjene_do: toISODate(toDate),
-    prikaz: view,
-  });
-
 const buildTableData = (rows: HnbRate[]): HnbRate[] => {
   let tableData = getUniqueList(rows, ["broj_tecajnice", "valuta"]);
 
   tableData = addPercentageChange(tableData);
   tableData = addPercentageFixed(tableData, baseData);
 
-  // Newest list first.
   tableData = sortData(tableData, "broj_tecajnice", "desc", true);
 
   return sortData(tableData, "datum_primjene", "desc", false);
@@ -225,7 +204,6 @@ const ExchangeHistory: React.FC = () => {
 
   const today = useMemo(() => new Date(), []);
 
-  // The URL holds the submitted query; the form holds the draft.
   const query = useMemo(
     () => parseHistoryQuery(searchParams, today),
     [searchParams, today],
@@ -249,7 +227,6 @@ const ExchangeHistory: React.FC = () => {
 
   const currencySelectRef = useRef<HTMLDivElement>(null);
 
-  // Reset the form when the URL changes (back/forward, links).
   if (syncedQueryKey !== queryKey) {
     setSyncedQueryKey(queryKey);
     setSelectedCurrency(query.currencies);
@@ -265,8 +242,6 @@ const ExchangeHistory: React.FC = () => {
   const fromKey = toISODate(query.fromDate);
   const toKey = toISODate(query.toDate);
 
-  // The response covers every currency, so only the dates (not the view or
-  // the currency selection) decide whether a new request is needed.
   const loadData = useCallback(async () => {
     if (!hasQuery) {
       setResponse([]);
@@ -275,7 +250,6 @@ const ExchangeHistory: React.FC = () => {
 
     const result = await getCurrencyHistory(fromKey, toKey);
 
-    // null means a newer request is in flight; let it update the state.
     if (result) setResponse(result);
   }, [hasQuery, fromKey, toKey, getCurrencyHistory]);
 
@@ -296,7 +270,6 @@ const ExchangeHistory: React.FC = () => {
     [convertToChartData, filteredData, query.currencies],
   );
 
-  // Each picker's limits keep the range at least MIN_RANGE_DAYS long.
   const fromMax = useMemo(() => addDays(toDate, -MIN_RANGE_DAYS), [toDate]);
   const toMin = useMemo(() => addDays(fromDate, MIN_RANGE_DAYS), [fromDate]);
 
@@ -348,7 +321,6 @@ const ExchangeHistory: React.FC = () => {
     setIsExporting(true);
 
     try {
-      // SheetJS is ~400 kB, so only download it when someone exports.
       const XLSX = await import("xlsx");
 
       const exportHeaders = HEADERS.map((header) => header.title);
