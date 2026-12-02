@@ -1,9 +1,15 @@
 import React from "react";
 
 interface ListProps {
-  content: string[];
+  content: readonly React.ReactNode[];
   listType?: "disc" | "decimal" | "none";
 }
+
+const LIST_TYPE_CLASSES = {
+  disc: "list-disc",
+  decimal: "list-decimal",
+  none: "list-none",
+} as const;
 
 const List: React.FC<ListProps> = React.memo(
   ({ content, listType = "none" }) => {
@@ -11,14 +17,12 @@ const List: React.FC<ListProps> = React.memo(
 
     return (
       <ListElement
-        className={`list-${listType} list-inside grid gap-6 max-w-[100ch] marker:font-bold marker:text-red-600`}
+        className={`${LIST_TYPE_CLASSES[listType]} list-inside grid gap-6 max-w-[100ch] marker:font-bold marker:text-red-600`}
       >
         {content.map((item, index) => (
-          <li
-            key={`${item}-${index}`}
-            className="text-lg text-gray-800 max-w-5xl"
-            dangerouslySetInnerHTML={{ __html: item }}
-          />
+          <li key={index} className="text-lg text-gray-800 max-w-5xl">
+            {item}
+          </li>
         ))}
       </ListElement>
     );

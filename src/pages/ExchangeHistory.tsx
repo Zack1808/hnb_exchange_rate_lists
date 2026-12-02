@@ -4,6 +4,12 @@ import { useLocation, useNavigate } from "react-router-dom";
 import Container from "../components/layout/Container";
 
 import List from "../components/common/List";
+import {
+  NOTE_LIABILITY,
+  NOTE_NOT_FOR_NEW_CONTRACTS,
+  NOTE_PURPOSE,
+  NOTE_RATES_PER_EUR,
+} from "../constants/notes";
 import Select from "../components/common/Select";
 import DatePicker from "../components/common/DatePicker";
 import Button from "../components/common/Button";
@@ -34,12 +40,15 @@ import { BASE_DATA as baseData } from "../utils/baseData";
 import { CURRENCY_OPTIONS, isCurrencyCode } from "../constants/currencies";
 
 const NOTES = [
-  `Svi tečajevi su iskazani za 1 EUR od uvođenja EUR <strong>(01.01.2023)</strong>.`,
-  `Srednji tečajevi za euro u odnosu na druge valute koji su objavljeni u tečajnoj listi HNB-a imaju za cilj pružiti informaciju o tečaju eura u odnosu na druge valute u specifičnom vremenskom razdoblju na datum objave tečajne liste i kao takvi se mogu koristiti isključivo u svrhe predviđene odredbom članka 17. stavka 2. Zakona o uvođenju eura kao službene valute u Republici Hrvatskoj <strong>("Narodne novine" broj 57/2022 i 88/2022).</strong>`,
-  "Srednji tečajevi HNB-a nisu namijenjeni za korištenje u pravnim poslovima koji su nastali nakon uvođenja eura kao službene valute u Republici Hrvatskoj, niti bi se oni trebali koristiti, direktno ili indirektno (kao referentna vrijednost) za sklapanje bilo kojih novih pravnih poslova, već je njihovo korištenje ograničeno na pravne poslove u kojima je pozivanje na srednji tečaj HNB-a određeno prije datuma uvođenja eura, osim ako nekim propisom nije drugačije uređeno.",
-  "HNB ne može biti odgovoran za korištenje podataka o srednjim tečajevima HNB-a u svrhe za koje to nije namijenjeno.",
-  `Za prikaz povijesti tečaja potrebno je odabrati dva datuma koja moraju biti udaljena najmanje <strong>2 dana</strong>.`,
-] as const;
+  NOTE_RATES_PER_EUR,
+  NOTE_PURPOSE,
+  NOTE_NOT_FOR_NEW_CONTRACTS,
+  NOTE_LIABILITY,
+  <>
+    Za prikaz povijesti tečaja potrebno je odabrati dva datuma koja moraju biti
+    udaljena najmanje <strong>2 dana</strong>.
+  </>,
+];
 
 const HEADERS = [
   {
@@ -137,8 +146,6 @@ const parseCurrencies = (value: string | null): Currency[] => {
   try {
     const parsed = JSON.parse(decodeURIComponent(value));
 
-    // Ignore anything that is not a known currency code, so a hand-edited
-    // URL such as ?valuta=["XYZ"] cannot crash the chart.
     return Array.isArray(parsed) ? parsed.filter(isCurrencyCode) : [];
   } catch {
     return [];
@@ -172,7 +179,6 @@ const ExchangeHistory: React.FC = React.memo(() => {
 
       const response = await getCurrencyHistory(dateFrom, dateTo);
 
-      // A newer request is in flight; let it update the state.
       if (response === null) return;
 
       if (!response.length) {
@@ -253,7 +259,6 @@ const ExchangeHistory: React.FC = React.memo(() => {
   const handleExport = useCallback(async () => {
     if (!data.length) return;
 
-    // SheetJS is ~400 kB, so only download it when someone exports.
     const XLSX = await import("xlsx");
 
     const exportHeaders = HEADERS.map((header) => header.title);
@@ -379,7 +384,7 @@ const ExchangeHistory: React.FC = React.memo(() => {
       <Container hasBackground spacing="medium">
         <strong className="text-xl text-red-600 max-w-5xl">Napomena</strong>
 
-        <List content={[...NOTES]} listType="decimal" />
+        <List content={NOTES} listType="decimal" />
 
         <form
           className="w-full md:max-w-6/12 flex flex-col gap-4 mt-10"

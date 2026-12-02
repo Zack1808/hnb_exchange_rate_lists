@@ -5,6 +5,11 @@ import { useNavigate, useLocation } from "react-router-dom";
 import Container from "../components/layout/Container";
 
 import List from "../components/common/List";
+import {
+  NOTE_LIABILITY,
+  NOTE_NOT_FOR_NEW_CONTRACTS,
+  NOTE_PURPOSE,
+} from "../constants/notes";
 import Select from "../components/common/Select";
 import Button from "../components/common/Button";
 import Input from "../components/common/Input";
@@ -22,12 +27,15 @@ import {
 } from "../constants/currencies";
 
 const NOTES = [
-  'Srednji tečajevi za euro u odnosu na druge valute koji su objavljeni u tečajnoj listi HNB-a imaju za cilj pružiti informaciju o tečaju eura u odnosu na druge valute u specifičnom vremenskom razdoblju na datum objave tečajne liste i kao takvi se mogu koristiti isključivo u svrhe predviđene odredbom članka 17. stavka 2. Zakona o uvođenju eura kao službene valute u Republici Hrvatskoj <strong>("Narodne novine" broj 57/2022 i 88/2022).</strong>',
-  "Srednji tečajevi HNB-a nisu namijenjeni za korištenje u pravnim poslovima koji su nastali nakon uvođenja eura kao službene valute u Republici Hrvatskoj, niti bi se oni trebali koristiti, direktno ili indirektno (kao referentna vrijednost) za sklapanje bilo kojih novih pravnih poslova, već je njihovo korištenje ograničeno na pravne poslove u kojima je pozivanje na srednji tečaj HNB-a određeno prije datuma uvođenja eura, osim ako nekim propisom nije drugačije uređeno.",
-  "HNB ne može biti odgovoran za korištenje podataka o srednjim tečajevima HNB-a u svrhe za koje to nije namijenjeno.",
-  `Izračun konverzije temelji se na srednjim tečajevima HNB-a i <strong>informativnog</strong> je karaktera.`,
+  NOTE_PURPOSE,
+  NOTE_NOT_FOR_NEW_CONTRACTS,
+  NOTE_LIABILITY,
+  <>
+    Izračun konverzije temelji se na srednjim tečajevima HNB-a i{" "}
+    <strong>informativnog</strong> je karaktera.
+  </>,
   "Odabirom početne i ciljne valute i unosom iznosa možete provjeriti iznos u ciljanoj valuti.",
-] as const;
+];
 
 const HEADERS = [
   {
@@ -192,7 +200,7 @@ const ExchangeConversion: React.FC = React.memo(() => {
       <Container hasBackground spacing="medium">
         <strong className="text-xl text-red-600 max-w-5xl">Napomena</strong>
 
-        <List content={[...NOTES]} listType="decimal" />
+        <List content={NOTES} listType="decimal" />
 
         {loading ? (
           <Loader />
