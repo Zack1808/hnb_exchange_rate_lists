@@ -66,7 +66,7 @@ const getChangeClassName = (value: string | number | undefined) => {
     return "flex items-center justify-center gap-2";
   }
 
-  return `flex items-center justify-center gap-2 ${numericValue < 0 ? "text-red-600" : "text-green-700"}`;
+  return `flex items-center justify-center gap-2 ${numericValue < 0 ? "text-red-700" : "text-green-800"}`;
 };
 
 const ChangeIndicator = ({ value }: ChangeIndicatorProps) => {

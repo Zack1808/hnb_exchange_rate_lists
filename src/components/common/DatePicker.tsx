@@ -453,7 +453,7 @@ const DatePicker: React.FC<DatePickerProps> = React.memo(
         <div className="flex rounded-sm border border-gray-400 bg-white focus-within:ring-2 ring-red-600">
           <Button
             type="button"
-            className="text-red-600 py-3 hover:bg-gray-100"
+            className="text-red-700 py-3 hover:bg-gray-100"
             onClick={() => {
               resetDatePickerState();
               updateDate("day", -1);
@@ -481,7 +481,7 @@ const DatePicker: React.FC<DatePickerProps> = React.memo(
 
           <Button
             type="button"
-            className="text-red-600 py-3 hover:bg-gray-100"
+            className="text-red-700 py-3 hover:bg-gray-100"
             onClick={() => {
               resetDatePickerState();
               updateDate("day", 1);
@@ -530,7 +530,7 @@ const DatePicker: React.FC<DatePickerProps> = React.memo(
               <Button
                 type="button"
                 className="flex flex-1 items-center justify-between
-                  text-red-600 hover:bg-gray-100 max-w-none"
+                  text-red-700 hover:bg-gray-100 max-w-none"
                 onClick={() => toggleViewMode("month")}
                 aria-expanded={viewMode === "month"}
                 aria-controls={monthsId}
@@ -546,7 +546,7 @@ const DatePicker: React.FC<DatePickerProps> = React.memo(
               <Button
                 type="button"
                 className="flex flex-1 items-center justify-between
-                  text-red-600 hover:bg-gray-100 max-w-none"
+                  text-red-700 hover:bg-gray-100 max-w-none"
                 onClick={() => toggleViewMode("year")}
                 aria-expanded={viewMode === "year"}
                 aria-controls={yearsId}
@@ -575,7 +575,7 @@ const DatePicker: React.FC<DatePickerProps> = React.memo(
                       role="columnheader"
                       aria-label={day}
                       className="pointer-events-none mt-3 mb-2 text-center
-                        text-red-600 font-bold"
+                        text-red-700 font-bold"
                     >
                       <span aria-hidden="true">{day}</span>
                     </div>

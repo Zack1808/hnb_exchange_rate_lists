@@ -260,7 +260,7 @@ const ExchangeConversion: React.FC = () => {
         </p>
       </Container>
       <Container hasBackground spacing="medium">
-        <h2 className="text-xl font-bold text-red-600">Napomena</h2>
+        <h2 className="text-xl font-bold text-red-700">Napomena</h2>
 
         <List content={NOTES} listType="decimal" />
 
@@ -271,7 +271,7 @@ const ExchangeConversion: React.FC = () => {
           <fieldset className="w-full flex flex-col gap-2">
             <legend
               id={fromLegendId}
-              className="mb-2 text-lg text-red-600 font-bold"
+              className="mb-2 text-lg text-red-700 font-bold"
             >
               Iz valute
             </legend>
@@ -307,7 +307,7 @@ const ExchangeConversion: React.FC = () => {
           <fieldset className="w-full flex flex-col gap-2">
             <legend
               id={toLegendId}
-              className="mb-2 text-lg text-red-600 font-bold"
+              className="mb-2 text-lg text-red-700 font-bold"
             >
               U valutu
             </legend>

@@ -470,7 +470,7 @@ const ExchangeHistory: React.FC = () => {
         </p>
       </Container>
       <Container hasBackground spacing="medium">
-        <h2 className="text-xl font-bold text-red-600">Napomena</h2>
+        <h2 className="text-xl font-bold text-red-700">Napomena</h2>
 
         <List content={NOTES} listType="decimal" />
 
@@ -482,7 +482,7 @@ const ExchangeHistory: React.FC = () => {
           <div className="flex flex-col gap-2">
             <span
               id="currencySelect-label"
-              className="text-lg text-red-600 font-bold"
+              className="text-lg text-red-700 font-bold"
             >
               Valute
             </span>
@@ -513,7 +513,7 @@ const ExchangeHistory: React.FC = () => {
           <div className="flex flex-col gap-2 items-start">
             <label
               htmlFor="fromDate"
-              className="text-lg text-red-600 font-bold"
+              className="text-lg text-red-700 font-bold"
             >
               Datum primjene od
             </label>
@@ -527,7 +527,7 @@ const ExchangeHistory: React.FC = () => {
           </div>
 
           <div className="flex flex-col gap-2 items-start">
-            <label htmlFor="toDate" className="text-lg text-red-600 font-bold">
+            <label htmlFor="toDate" className="text-lg text-red-700 font-bold">
               Datum primjene do
             </label>
             <DatePicker

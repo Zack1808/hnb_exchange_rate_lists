@@ -230,7 +230,7 @@ const ExchangeRate: React.FC = () => {
         </p>
       </Container>
       <Container hasBackground spacing="medium">
-        <h2 className="text-xl font-bold text-red-600">Napomena</h2>
+        <h2 className="text-xl font-bold text-red-700">Napomena</h2>
 
         <List content={NOTES} listType="decimal" />
 
@@ -240,7 +240,7 @@ const ExchangeRate: React.FC = () => {
         >
           <label
             htmlFor="datepicker"
-            className="text-lg text-red-600 font-bold"
+            className="text-lg text-red-700 font-bold"
           >
             Datum primjene
           </label>

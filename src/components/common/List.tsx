@@ -17,7 +17,7 @@ const List: React.FC<ListProps> = React.memo(
 
     return (
       <ListElement
-        className={`${LIST_TYPE_CLASSES[listType]} list-inside grid gap-6 max-w-[100ch] marker:font-bold marker:text-red-600`}
+        className={`${LIST_TYPE_CLASSES[listType]} list-inside grid gap-6 max-w-[100ch] marker:font-bold marker:text-red-700`}
       >
         {content.map((item, index) => (
           <li key={index} className="text-lg text-gray-800 max-w-5xl">

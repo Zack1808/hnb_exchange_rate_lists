@@ -57,7 +57,7 @@ const Percentage: React.FC<{ value: string }> = ({ value }) => {
 
   return (
     <span
-      className={`flex items-center justify-center gap-2 ${isPositive ? "text-green-700" : isNegative ? "text-red-700" : ""}`}
+      className={`flex items-center justify-center gap-2 ${isPositive ? "text-green-800" : isNegative ? "text-red-700" : ""}`}
     >
       {isPositive && <ImArrowUp aria-hidden="true" />}
       {isNegative && <ImArrowDown aria-hidden="true" />}
@@ -189,7 +189,7 @@ const Table: React.FC<TableProps> = ({
     <div className="w-full flex flex-col gap-5 mt-5 items-start">
       {filterable && (
         <div className="flex w-full flex-col gap-2">
-          <label htmlFor={filterId} className="text-lg font-bold text-red-600">
+          <label htmlFor={filterId} className="text-lg font-bold text-red-700">
             Filtriraj tablicu
           </label>
           <input
