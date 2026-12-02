@@ -117,7 +117,7 @@ Netlify does the same in production (`public/_redirects`).
 
 ### Working offline with mock data
 
-Copy `.env.example` to `.env.local` and set `VITE_USE_MOCK_DATA=true`. The
+Add `.env` file and set `VITE_USE_MOCK_DATA=true`. The
 app then serves the data from `src/services/mock/mockData.ts` instead of
 calling the HNB API. The mock module is only bundled when the flag is on.
 
