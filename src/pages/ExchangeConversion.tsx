@@ -291,10 +291,11 @@ const ExchangeConversion: React.FC = React.memo(() => {
               )}
             </div>
             <Table
-              headers={[...HEADERS]}
+              headers={HEADERS}
               data={data}
+              caption="Današnja tečajna lista HNB-a"
               filterable
-              filterableKeys={[...KEYS]}
+              filterableKeys={KEYS}
             />
           </>
         )}

@@ -100,6 +100,8 @@ const HEADERS = [
 
 const SORTABLE_KEYS = ["drzava", "valuta", "broj_tecajnice"] as const;
 
+const ROW_KEYS = ["valuta", "datum_primjene", "broj_tecajnice"] as const;
+
 type ViewMode = "table" | "chart";
 
 const DEFAULT_FROM_DATE = () => {
@@ -146,6 +148,8 @@ const parseCurrencies = (value: string | null): Currency[] => {
   try {
     const parsed = JSON.parse(decodeURIComponent(value));
 
+    // Ignore anything that is not a known currency code, so a hand-edited
+    // URL such as ?valuta=["XYZ"] cannot crash the chart.
     return Array.isArray(parsed) ? parsed.filter(isCurrencyCode) : [];
   } catch {
     return [];
@@ -179,6 +183,7 @@ const ExchangeHistory: React.FC = React.memo(() => {
 
       const response = await getCurrencyHistory(dateFrom, dateTo);
 
+      // A newer request is in flight; let it update the state.
       if (response === null) return;
 
       if (!response.length) {
@@ -259,6 +264,7 @@ const ExchangeHistory: React.FC = React.memo(() => {
   const handleExport = useCallback(async () => {
     if (!data.length) return;
 
+    // SheetJS is ~400 kB, so only download it when someone exports.
     const XLSX = await import("xlsx");
 
     const exportHeaders = HEADERS.map((header) => header.title);
@@ -473,10 +479,12 @@ const ExchangeHistory: React.FC = React.memo(() => {
                 link: tableUrl,
                 content: (
                   <Table
-                    headers={[...HEADERS]}
+                    headers={HEADERS}
                     data={data}
+                    caption="Povijest tečaja odabranih valuta"
+                    rowKeys={ROW_KEYS}
                     sortable
-                    sortableKeys={[...SORTABLE_KEYS]}
+                    sortableKeys={SORTABLE_KEYS}
                   />
                 ),
               },

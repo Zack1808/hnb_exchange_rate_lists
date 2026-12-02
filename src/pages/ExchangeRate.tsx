@@ -214,11 +214,12 @@ const ExchangeRate: React.FC = React.memo(() => {
               )}
             </div>
             <Table
-              headers={[...HEADERS]}
+              headers={HEADERS}
               data={data}
+              caption="Tečajna lista HNB-a"
               sortable
               filterable
-              filterableKeys={[...FILTERABLE_KEYS]}
+              filterableKeys={FILTERABLE_KEYS}
               linkCols={linkCols}
             />
           </>
