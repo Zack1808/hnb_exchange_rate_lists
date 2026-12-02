@@ -17,8 +17,14 @@ const App: FC = () => {
   return (
     <BrowserRouter>
       <ScrollToTop />
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-sm focus:bg-white focus:px-4 focus:py-3 focus:text-lg focus:font-semibold focus:text-red-700 focus:shadow-lg focus:outline-2 focus:outline-red-600"
+      >
+        Preskoči na glavni sadržaj
+      </a>
       <Navigation />
-      <main>
+      <main id="main" tabIndex={-1} className="outline-none">
         <Suspense
           fallback={
             <div className="min-h-[60svh] flex items-center justify-center">
