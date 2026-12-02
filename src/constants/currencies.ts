@@ -64,10 +64,10 @@ export interface CurrencyOption {
 
 export const CURRENCY_OPTIONS: CurrencyOption[] = Object.entries(
   CURRENCIES,
-).map(([value, { label }]) => ({ value, label }));
+).map(([value, { label }]) => ({ value, label: `${label} (${value})` }));
 
 export const CONVERSION_OPTIONS: CurrencyOption[] = [
-  { value: BASE_CURRENCY, label: "Euro" },
+  { value: BASE_CURRENCY, label: `Euro (${BASE_CURRENCY})` },
   ...CURRENCY_OPTIONS,
 ];
 

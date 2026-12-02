@@ -393,12 +393,12 @@ const ExchangeHistory: React.FC = React.memo(() => {
           onSubmit={handleSubmit}
         >
           <fieldset className="flex flex-col gap-2">
-            <label
-              htmlFor="currencySelect"
+            <span
+              id="currencySelect-label"
               className="text-lg text-red-600 font-bold"
             >
               Odabir valute
-            </label>
+            </span>
 
             <Select
               options={CURRENCY_OPTIONS}
@@ -406,6 +406,7 @@ const ExchangeHistory: React.FC = React.memo(() => {
               placeholder="Odaberi valutu..."
               onChange={handleCurrencyChange}
               id="currencySelect"
+              labelId="currencySelect-label"
               multiple
             />
           </fieldset>

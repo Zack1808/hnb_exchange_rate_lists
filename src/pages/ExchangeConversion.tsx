@@ -208,14 +208,15 @@ const ExchangeConversion: React.FC = React.memo(() => {
             onSubmit={(event) => event.preventDefault()}
           >
             <fieldset className="w-full flex flex-col justify-between gap-2">
-              <label
-                htmlFor="currencyFrom"
+              <span
+                id="currencyFrom-label"
                 className="text-lg text-red-600 font-bold"
               >
                 Iz valute
-              </label>
+              </span>
               <Select
                 id="currencyFrom"
+                labelId="currencyFrom-label"
                 options={CONVERSION_OPTIONS}
                 value={fromCurr}
                 onChange={setFromCurr}
@@ -238,14 +239,15 @@ const ExchangeConversion: React.FC = React.memo(() => {
               <FaExchangeAlt aria-hidden="true" />
             </Button>
             <fieldset className="w-full flex flex-col justify-between gap-2">
-              <label
-                htmlFor="currencyTo"
+              <span
+                id="currencyTo-label"
                 className="text-lg text-red-600 font-bold"
               >
                 U valutu
-              </label>
+              </span>
               <Select
                 id="currencyTo"
+                labelId="currencyTo-label"
                 options={CONVERSION_OPTIONS}
                 value={toCurr}
                 onChange={setToCurr}
