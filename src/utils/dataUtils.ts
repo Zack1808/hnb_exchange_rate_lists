@@ -72,7 +72,7 @@ const percentageChange = (current: number, reference: number): number =>
 export const addPercentageChange = <T extends DataRow>(
   data: T[],
   dataType: PercentageFormat = "string",
-): T[] => {
+): Array<T & { postotak_od_prosle_liste: string }> => {
   const prevRate: Record<string, number> = {};
 
   return data.map((item) => {
@@ -95,7 +95,7 @@ export const addPercentageFixed = <T extends DataRow>(
   data: T[],
   reference: DataRow[],
   dataType: PercentageFormat = "string",
-): T[] => {
+): Array<T & { postotak_od_pocetka: string }> => {
   const firstRateMap: Record<string, number> = {};
 
   for (const item of reference) {

@@ -10,11 +10,7 @@ export type DateFormat =
   | "MM.DD.YYYY";
 
 type OperationFormat =
-  | "same"
-  | "greater"
-  | "less"
-  | "greaterOrEqual"
-  | "lessOrEqual";
+  "same" | "greater" | "less" | "greaterOrEqual" | "lessOrEqual";
 
 export interface CalendarDaysArrayFormat {
   value: number;
