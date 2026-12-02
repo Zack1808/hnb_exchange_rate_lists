@@ -11,7 +11,11 @@ import Table from "../components/common/Table";
 
 import { useGetListings } from "../hooks/useGetListing";
 
-import { convertToDateString } from "../utils/dateUtils";
+import {
+  convertToDateString,
+  formatISODate,
+  parseISODate,
+} from "../utils/dateUtils";
 
 import { MOCK_CONFIG } from "../services/mock/mockData";
 
@@ -119,9 +123,9 @@ const ExchangeRate: React.FC = React.memo(() => {
 
     if (!datumPrimjene) return;
 
-    const parseDate = new Date(datumPrimjene);
+    const parseDate = parseISODate(datumPrimjene);
 
-    if (Number.isNaN(parseDate.getTime())) return;
+    if (!parseDate) return;
 
     fetchData(datumPrimjene);
 
@@ -192,10 +196,7 @@ const ExchangeRate: React.FC = React.memo(() => {
               <strong className="text-xl text-gray-800">
                 Datum primjene:{" "}
                 <span className="font-normal">
-                  {convertToDateString(
-                    new Date(data[0].datum_primjene),
-                    "DD.MM.YYYY",
-                  )}
+                  {formatISODate(data[0].datum_primjene)}
                 </span>
               </strong>
 

@@ -13,7 +13,7 @@ import Loader from "../components/common/Loader";
 
 import { useGetListings } from "../hooks/useGetListing";
 
-import { convertToDateString } from "../utils/dateUtils";
+import { convertToDateString, formatISODate } from "../utils/dateUtils";
 
 import { MOCK_CONFIG } from "../services/mock/mockData";
 
@@ -326,10 +326,7 @@ const ExchangeConversion: React.FC = React.memo(() => {
               <strong className="text-xl text-gray-800">
                 Datum primjene:{" "}
                 <span className="font-normal">
-                  {convertToDateString(
-                    new Date(data[0].datum_primjene),
-                    "DD.MM.YYYY",
-                  )}
+                  {formatISODate(data[0].datum_primjene)}
                 </span>
               </strong>
 

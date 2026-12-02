@@ -37,14 +37,11 @@ export const getUniqueList = <T extends Record<string, string>>(
   const map = new Map<string, T>();
 
   for (const item of data) {
-    const year = new Date(item.datum_primjene).getFullYear();
+    const year = item.datum_primjene.slice(0, 4);
 
     const key = [year, ...groupBy.map((k) => item[k])].join("|");
 
-    if (
-      !map.has(key) ||
-      new Date(item.datum_primjene) < new Date(map.get(key)!.datum_primjene)
-    ) {
+    if (!map.has(key) || item.datum_primjene < map.get(key)!.datum_primjene) {
       map.set(key, item);
     }
   }

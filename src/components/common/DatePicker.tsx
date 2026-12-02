@@ -18,6 +18,7 @@ import {
   compareDate,
   convertToDateString,
   generateCalendarDays,
+  setYearMonthClamped,
   type CalendarDaysArrayFormat,
   type DateFormat,
 } from "../../utils/dateUtils";
@@ -109,7 +110,7 @@ const DatePicker: React.FC<DatePickerProps> = React.memo(
     const updateDate = useCallback(
       (segment: DateSegment, amount: number) => {
         onChange?.((currentDate) => {
-          const newDate = new Date(currentDate);
+          let newDate = new Date(currentDate);
 
           switch (segment) {
             case "day":
@@ -117,11 +118,19 @@ const DatePicker: React.FC<DatePickerProps> = React.memo(
               break;
 
             case "month":
-              newDate.setMonth(newDate.getMonth() + amount);
+              newDate = setYearMonthClamped(
+                currentDate,
+                currentDate.getFullYear(),
+                currentDate.getMonth() + amount,
+              );
               break;
 
             case "year":
-              newDate.setFullYear(newDate.getFullYear() + amount);
+              newDate = setYearMonthClamped(
+                currentDate,
+                currentDate.getFullYear() + amount,
+                currentDate.getMonth(),
+              );
               break;
           }
 
@@ -218,8 +227,11 @@ const DatePicker: React.FC<DatePickerProps> = React.memo(
     const selectMonth = useCallback(
       (month: number) => {
         onChange?.((currentDate) => {
-          const newDate = new Date(currentDate);
-          newDate.setMonth(month);
+          const newDate = setYearMonthClamped(
+            currentDate,
+            currentDate.getFullYear(),
+            month,
+          );
 
           return clampDateToBounds(newDate, min, max) ?? currentDate;
         });
@@ -232,8 +244,11 @@ const DatePicker: React.FC<DatePickerProps> = React.memo(
     const selectYear = useCallback(
       (year: number) => {
         onChange?.((currentDate) => {
-          const newDate = new Date(currentDate);
-          newDate.setFullYear(year);
+          const newDate = setYearMonthClamped(
+            currentDate,
+            year,
+            currentDate.getMonth(),
+          );
 
           return clampDateToBounds(newDate, min, max) ?? currentDate;
         });

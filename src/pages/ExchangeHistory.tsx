@@ -15,7 +15,11 @@ import Tabs from "../components/common/Tabs";
 
 import { type ChartData, type Currency } from "../types/chart";
 
-import { compareDate, convertToDateString } from "../utils/dateUtils";
+import {
+  compareDate,
+  convertToDateString,
+  parseISODate,
+} from "../utils/dateUtils";
 import {
   sortData,
   getSpecificItemList,
@@ -264,15 +268,14 @@ const ExchangeHistory: React.FC = React.memo(() => {
 
       const search = new URLSearchParams(location.search);
 
-      const urlDateFrom = search.get("datum_primjene_od");
-      const urlDateTo = search.get("datum_primjene_do");
+      const urlFromDate = parseISODate(search.get("datum_primjene_od"));
+      const urlToDate = parseISODate(search.get("datum_primjene_do"));
       const urlCurrency = parseCurrencies(search.get("valuta"));
 
       const sameFromDate =
-        urlDateFrom !== null && areSameDate(new Date(urlDateFrom), fromDate);
+        urlFromDate !== null && areSameDate(urlFromDate, fromDate);
 
-      const sameToDate =
-        urlDateTo !== null && areSameDate(new Date(urlDateTo), toDate);
+      const sameToDate = urlToDate !== null && areSameDate(urlToDate, toDate);
 
       const sameCurrencies = areCurrenciesEqual(urlCurrency, selectedCurrency);
 
@@ -393,10 +396,11 @@ const ExchangeHistory: React.FC = React.memo(() => {
     const currencies = parseCurrencies(search.get("valuta"));
     const view = getViewMode(search.get("prikaz"));
 
-    if (!dateFrom || !dateTo || !currencies.length) return;
+    const parsedFromDate = parseISODate(dateFrom);
+    const parsedToDate = parseISODate(dateTo);
 
-    const parsedFromDate = new Date(dateFrom);
-    const parsedToDate = new Date(dateTo);
+    if (!dateFrom || !dateTo || !parsedFromDate || !parsedToDate) return;
+    if (!currencies.length) return;
 
     setFromDate(parsedFromDate);
     setToDate(parsedToDate);
