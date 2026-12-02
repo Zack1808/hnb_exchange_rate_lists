@@ -459,6 +459,7 @@ const ExchangeHistory: React.FC = () => {
 
   return (
     <>
+      <title>Povijest tečaja | HNB tečajne liste</title>
       <Container spacing="medium">
         <h1 className="text-3xl md:text-4xl font-semibold text-gray-800">
           Povijest tečaja
